@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useRef, useState, useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -82,7 +82,7 @@ const recommendationIcons = {
 
 export function AuditForm() {
   const initialState: FormState = { message: "", data: undefined, issues: undefined };
-  const [state, formAction] = useFormState(auditUrl, initialState);
+  const [state, formAction] = useActionState(auditUrl, initialState);
   const { pending } = useFormStatus();
 
   const [openAccordionItems, setOpenAccordionItems] = useState<string[]>(['titleTag', 'metaDescription']);
