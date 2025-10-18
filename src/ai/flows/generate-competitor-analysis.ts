@@ -2,7 +2,7 @@
 /**
  * @fileOverview An AI agent that performs competitor analysis for a given domain.
  *
- * - generateCompetitorAnalysis - Identifies competitors and analyzes their SEO metrics.
+ * - generateCompetitorAnalysis - Identifies competitors and analyzes their SEO metrics and strategies.
  * - GenerateCompetitorAnalysisInput - The input type for the function.
  * - GenerateCompetitorAnalysisOutput - The return type for the function.
  * - CompetitorMetric - The type for a single competitor's data.
@@ -26,6 +26,7 @@ const CompetitorMetricSchema = z.object({
   backlinks: z
     .number()
     .describe('The estimated total number of backlinks pointing to the domain.'),
+  strategy: z.string().describe("A brief summary of the competitor's likely SEO and content strategy."),
 });
 export type CompetitorMetric = z.infer<typeof CompetitorMetricSchema>;
 
@@ -40,6 +41,7 @@ const GenerateCompetitorAnalysisOutputSchema = z.object({
   competitors: z
     .array(CompetitorMetricSchema)
     .describe('A list of top competitors with their SEO metrics.'),
+  actionableSteps: z.array(z.string()).describe('A list of actionable steps to compete with the identified domains.'),
 });
 export type GenerateCompetitorAnalysisOutput = z.infer<
   typeof GenerateCompetitorAnalysisOutputSchema
@@ -52,15 +54,18 @@ export async function generateCompetitorAnalysis(
     name: 'generateCompetitorAnalysisPrompt',
     input: { schema: GenerateCompetitorAnalysisInputSchema },
     output: { schema: GenerateCompetitorAnalysisOutputSchema },
-    prompt: `You are an expert SEO analyst. For the given domain "{{domain}}", identify 5-10 of its top organic search competitors.
+    prompt: `You are an expert SEO strategist. For the given domain "{{domain}}", identify 5-7 of its top organic search competitors.
 
-For each competitor you identify, provide the following metrics:
+For each competitor you identify, provide the following:
 - Domain: The competitor's domain name.
 - Authority: An estimated Domain Authority score (from 0 to 100).
 - Organic Keywords: An estimate of the total number of organic keywords they rank for.
 - Backlinks: An estimate of their total number of backlinks.
+- Strategy: A brief, one or two-sentence summary of their likely SEO and content strategy. What are they known for? (e.g., "Focuses on long-form blog content for developers", "Targets commercial keywords with comparison reviews").
 
-Return the results as an array of competitor objects.`,
+After analyzing the competitors, provide a list of 3-5 high-level, actionable steps that "{{domain}}" could take to better compete. Focus on strategy, not just simple tasks. Examples: "Develop a content cluster around 'X' to challenge competitor A's topical authority", "Initiate a backlink campaign targeting informational keywords where competitors are weak".
+
+Return the full analysis as a single JSON object.`,
   });
 
   const { output } = await prompt(input);
