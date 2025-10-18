@@ -11,7 +11,7 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
 const GenerateSocialPostsInputSchema = z.object({
-  platform: z.enum(['instagram', 'pinterest', 'linkedin', 'email']).describe('The social media platform.'),
+  platform: z.enum(['instagram', 'pinterest', 'youtube', 'email']).describe('The social media platform.'),
   url: z.string().url().describe('The URL of the page to generate ideas from.'),
   htmlContent: z.string().describe('The HTML content of the page.'),
 });
@@ -39,7 +39,7 @@ Keep the posts short, clear, and action-focused. Tailor each post to the specifi
 
 For Instagram, focus on visually appealing descriptions, questions to drive engagement, and relevant hashtags.
 For Pinterest, create compelling pin descriptions that are keyword-rich and encourage clicks.
-For LinkedIn, write professional and insightful posts that spark conversation among industry peers.
+For YouTube, generate engaging video scripts for YouTube Shorts, including visual cues and a call to action.
 For Email, generate a compelling subject line and a short, engaging email body that can be used in a newsletter.
 
 Mix and match the following themes:

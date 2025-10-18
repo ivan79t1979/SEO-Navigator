@@ -22,14 +22,14 @@ export type AuditFormState = {
 };
 
 const generatePostsFormSchema = z.object({
-  platform: z.enum(['instagram', 'pinterest', 'linkedin', 'email']),
+  platform: z.enum(['instagram', 'pinterest', 'youtube', 'email']),
   url: z.string().url(),
   htmlContent: z.string(),
 });
 
 export type GeneratePostsFormState = {
     message: string;
-    data?: GenerateSocialPostsOutput;
+    data?: GeneratePostsOutput;
     issues?: string[];
 }
 

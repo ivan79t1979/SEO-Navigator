@@ -42,7 +42,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, Download, FileText, Lightbulb, ListChecks, Pilcrow, Sparkles, MessageSquare, Mail, Instagram, Linkedin, Loader2, Check } from "lucide-react";
+import { AlertTriangle, Download, FileText, Lightbulb, ListChecks, Pilcrow, Sparkles, MessageSquare, Mail, Instagram, Loader2, Check, Youtube } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const formSchema = z.object({
@@ -79,7 +79,7 @@ const recommendationIcons = {
     other: Sparkles,
 }
 
-type SocialPlatform = 'instagram' | 'pinterest' | 'linkedin' | 'email';
+type SocialPlatform = 'instagram' | 'pinterest' | 'youtube' | 'email';
 
 function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: SocialPlatform, url: string, htmlContent: string }) {
     const initialState: GeneratePostsFormState = { message: "" };
@@ -91,7 +91,7 @@ function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: S
     const platformDetails = {
         instagram: { icon: Instagram, label: "30 Instagram Posts" },
         pinterest: { icon: MessageSquare, label: "30 Pinterest Pins" },
-        linkedin: { icon: Linkedin, label: "30 LinkedIn Posts" },
+        youtube: { icon: Youtube, label: "30 YouTube Shorts" },
         email: { icon: Mail, label: "Email Swipe Copy" },
     }
 
@@ -140,7 +140,6 @@ export function AuditForm() {
   const [state, formAction] = useActionState(auditUrl, initialState);
 
   const [openAccordionItems, setOpenAccordionItems] = useState<string[]>(['titleTag', 'metaDescription']);
-  const [htmlContent, setHtmlContent] = useState('');
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -150,29 +149,7 @@ export function AuditForm() {
   });
   
   const auditResultsRef = useRef<HTMLDivElement>(null);
-  
   const formRef = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    if (state.message === "Success" && state.data?.url) {
-      const fetchContent = async () => {
-        const formData = new FormData();
-        formData.append('url', state.data.url);
-        try {
-            // We can't directly call fetch here as it may be blocked by CORS
-            // Instead we can use a server action or another mechanism if we need to get client-side content
-            // For now, we rely on the server-side fetch from the action
-            if(state.data.htmlContent) {
-                setHtmlContent(state.data.htmlContent);
-            }
-        } catch(e) {
-            console.error("could not fetch content", e);
-        }
-      };
-      fetchContent();
-    }
-  }, [state.message, state.data?.url, state.data?.htmlContent]);
-
 
   const downloadDocx = async (data: GenerateOnPageSeoRecommendationsOutput, url: string) => {
     const doc = createDocFromAudit(data, new URL(url).hostname);
@@ -188,6 +165,18 @@ export function AuditForm() {
     }
     const blob = new Blob([mdContent], { type: "text/markdown;charset=utf-8" });
     saveAs(blob, `seo-audit-${new URL(url).hostname}.md`);
+  };
+
+   const downloadSocialIdeas = (ideas: string[], format: 'md' | 'txt', url: string) => {
+    let content = '';
+    if (format === 'md') {
+      content = `# Social Post Ideas for ${new URL(url).hostname}\n\n`;
+      content += ideas.map(idea => `- ${idea}`).join('\n');
+    } else {
+      content = ideas.join('\n\n');
+    }
+    const blob = new Blob([content], { type: format === 'md' ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8" });
+    saveAs(blob, `social-post-ideas-${new URL(url).hostname}.${format}`);
   };
 
   return (
@@ -210,7 +199,7 @@ export function AuditForm() {
                     {...form.register("url")}
                   />
                 </FormControl>
-                {state.issues && <FormMessage>{state.issues[0]}</FormMessage>}
+                {state.message === "Error" && state.issues && <FormMessage>{state.issues[0]}</FormMessage>}
               </FormItem>
             </CardContent>
             <CardFooter>
@@ -235,7 +224,7 @@ export function AuditForm() {
           <Card ref={auditResultsRef}>
               <CardHeader className="flex flex-row items-start justify-between">
                   <div>
-                      <CardTitle>Audit Results for {new URL(form.getValues('url')).hostname}</CardTitle>
+                      <CardTitle>Audit Results for {new URL(state.data.url).hostname}</CardTitle>
                       <CardDescription>Recommendations to improve your on-page SEO.</CardDescription>
                   </div>
                   <DropdownMenu>
@@ -246,10 +235,10 @@ export function AuditForm() {
                           </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => downloadDocx(state.data!.seo, form.getValues('url'))}>
+                          <DropdownMenuItem onClick={() => downloadDocx(state.data!.seo, state.data!.url)}>
                               Download as DOCX
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => downloadMd(state.data!.seo, form.getValues('url'))}>
+                          <DropdownMenuItem onClick={() => downloadMd(state.data!.seo, state.data!.url)}>
                               Download as MD
                           </DropdownMenuItem>
                       </DropdownMenuContent>
@@ -279,9 +268,27 @@ export function AuditForm() {
           </Card>
 
           <Card>
-            <CardHeader>
-                <CardTitle>Social Post Ideas</CardTitle>
-                <CardDescription>Get content ideas to share on your social channels.</CardDescription>
+            <CardHeader className="flex flex-row items-start justify-between">
+                <div>
+                    <CardTitle>Social Post Ideas</CardTitle>
+                    <CardDescription>Get content ideas to share on your social channels.</CardDescription>
+                </div>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon">
+                            <Download className="h-4 w-4" />
+                            <span className="sr-only">Download options</span>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => downloadSocialIdeas(state.data!.social.socialPostIdeas, 'txt', state.data!.url)}>
+                            Download as TXT
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => downloadSocialIdeas(state.data!.social.socialPostIdeas, 'md', state.data!.url)}>
+                            Download as MD
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </CardHeader>
             <CardContent className="text-base text-muted-foreground">
                 <ul className="space-y-4">
@@ -298,7 +305,7 @@ export function AuditForm() {
               <div className="flex flex-wrap gap-2">
                 <SocialPostGeneratorButton platform="instagram" url={state.data.url} htmlContent={state.data.htmlContent} />
                 <SocialPostGeneratorButton platform="pinterest" url={state.data.url} htmlContent={state.data.htmlContent} />
-                <SocialPostGeneratorButton platform="linkedin" url={state.data.url} htmlContent={state.data.htmlContent} />
+                <SocialPostGeneratorButton platform="youtube" url={state.data.url} htmlContent={state.data.htmlContent} />
                 <SocialPostGeneratorButton platform="email" url={state.data.url} htmlContent={state.data.htmlContent} />
               </div>
             </CardFooter>
