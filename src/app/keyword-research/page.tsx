@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useMemo, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import {
   Card,
@@ -22,8 +22,9 @@ import {
 } from '@/components/ui/table';
 import { getKeywordIdeas, KeywordResearchFormState } from './actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, Search } from 'lucide-react';
+import { AlertTriangle, Search, ArrowUp, ArrowDown } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { GenerateKeywordIdeasOutput } from '@/ai/flows/generate-keyword-ideas';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -46,10 +47,48 @@ function ResultsSkeleton() {
   );
 }
 
+type SortKey = 'keyword' | 'volume' | 'cpc' | 'competition';
+type SortDirection = 'asc' | 'desc';
+
 export default function KeywordResearchPage() {
   const initialState: KeywordResearchFormState = { message: '' };
   const [state, formAction] = useActionState(getKeywordIdeas, initialState);
   const { pending } = useFormStatus();
+
+  const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection }>({ key: 'volume', direction: 'desc' });
+
+  const sortedKeywords = useMemo(() => {
+    if (!state.data?.keywords) {
+      return [];
+    }
+    const sorted = [...state.data.keywords];
+    sorted.sort((a, b) => {
+      if (a[sortConfig.key] < b[sortConfig.key]) {
+        return sortConfig.direction === 'asc' ? -1 : 1;
+      }
+      if (a[sortConfig.key] > b[sortConfig.key]) {
+        return sortConfig.direction === 'asc' ? 1 : -1;
+      }
+      return 0;
+    });
+    return sorted;
+  }, [state.data?.keywords, sortConfig]);
+
+  const requestSort = (key: SortKey) => {
+    let direction: SortDirection = 'asc';
+    if (sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIcon = (key: SortKey) => {
+    if (sortConfig.key !== key) {
+      return null;
+    }
+    return sortConfig.direction === 'asc' ? <ArrowUp className="inline-block ml-2 h-4 w-4" /> : <ArrowDown className="inline-block ml-2 h-4 w-4" />;
+  };
+  
 
   return (
     <Card>
@@ -61,8 +100,8 @@ export default function KeywordResearchPage() {
             their performance metrics.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="relative">
+        <CardContent>
+          <div className="relative mb-6">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               name="topic"
@@ -76,25 +115,41 @@ export default function KeywordResearchPage() {
               <AlertTriangle className="h-4 w-4" />
               <AlertTitle>Error</AlertTitle>
               <AlertDescription>
-                {state.issues?.[0] || state.message}
+                {state.issues?.[0] || 'An error occurred.'}
               </AlertDescription>
             </Alert>
           )}
 
           {pending && <ResultsSkeleton />}
 
-          {state.data?.keywords && state.data.keywords.length > 0 && (
+          {sortedKeywords.length > 0 && (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Keyword</TableHead>
-                  <TableHead className="text-right">Search Volume</TableHead>
-                  <TableHead className="text-right">Est. CPC (USD)</TableHead>
-                  <TableHead className="text-right">Competition</TableHead>
+                  <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('keyword')}>
+                      Keyword {getSortIcon('keyword')}
+                    </Button>
+                  </TableHead>
+                  <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('volume')}>
+                      Search Volume {getSortIcon('volume')}
+                    </Button>
+                  </TableHead>
+                  <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('cpc')}>
+                      Est. CPC (USD) {getSortIcon('cpc')}
+                    </Button>
+                  </TableHead>
+                  <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('competition')}>
+                      Competition {getSortIcon('competition')}
+                    </Button>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {state.data.keywords.map((kw) => (
+                {sortedKeywords.map((kw) => (
                   <TableRow key={kw.keyword}>
                     <TableCell className="font-medium">{kw.keyword}</TableCell>
                     <TableCell className="text-right">
