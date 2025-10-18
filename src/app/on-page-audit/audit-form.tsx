@@ -83,11 +83,10 @@ type SocialPlatform = 'instagram' | 'pinterest' | 'youtube' | 'email';
 
 function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: SocialPlatform, url: string, htmlContent: string }) {
     const initialState: GeneratePostsFormState = { message: "" };
+    const formRef = useRef<HTMLFormElement>(null);
     const [state, formAction] = useActionState(generatePostsAction, initialState);
-    const [isPending, setIsPending] = useState(false);
     const [showResult, setShowResult] = useState(false);
-    const [posts, setPosts] = useState<string[]>([]);
-    
+
     const platformDetails = {
         instagram: { icon: Instagram, label: "30 Instagram Posts" },
         pinterest: { icon: MessageSquare, label: "30 Pinterest Pins" },
@@ -98,39 +97,45 @@ function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: S
     const { icon: Icon, label } = platformDetails[platform];
     
     useEffect(() => {
-        setIsPending(false);
         if(state.message === "Success" && state.data) {
-            setPosts(state.data.posts);
             setShowResult(true);
-            setTimeout(() => setShowResult(false), 2000);
         }
     }, [state]);
 
     const downloadTxt = () => {
-        const textContent = posts.join('\n\n---\n\n');
+        if (!state.data) return;
+        const textContent = state.data.posts.join('\n\n---\n\n');
         const blob = new Blob([textContent], { type: "text/plain;charset=utf-8" });
         saveAs(blob, `${platform}-posts-${new URL(url).hostname}.txt`);
+        setShowResult(false);
+        formRef.current?.reset();
     };
+
+    const StatusButton = () => {
+        const { pending } = useFormStatus();
+        
+        if (showResult) {
+            return (
+                <Button variant="outline" onClick={downloadTxt} type="button">
+                    <Download className="mr-2 h-4 w-4" /> Download Posts
+                </Button>
+            )
+        }
+
+        return (
+            <Button variant="outline" type="submit" disabled={pending}>
+                {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Icon className="mr-2 h-4 w-4" />}
+                {pending ? 'Generating...' : label}
+            </Button>
+        )
+    }
     
     return (
-        <form action={(formData) => {
-            setIsPending(true);
-            formAction(formData);
-        }}>
+        <form action={formAction} ref={formRef}>
             <input type="hidden" name="platform" value={platform} />
             <input type="hidden" name="url" value={url} />
             <input type="hidden" name="htmlContent" value={htmlContent} />
-            
-            {showResult ? (
-                 <Button variant="outline" onClick={downloadTxt} type="button">
-                    <Download className="mr-2 h-4 w-4" /> Download Posts
-                </Button>
-            ) : (
-                <Button variant="outline" type="submit" disabled={isPending}>
-                    {isPending ? <Loader2 className="animate-spin" /> : <Icon />}
-                    {isPending ? 'Generating...' : label}
-                </Button>
-            )}
+            <StatusButton />
         </form>
     );
 }
