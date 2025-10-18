@@ -5,7 +5,7 @@ import { useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { auditUrl, FormState, GenerateOnPageSeoRecommendationsOutput } from "./actions";
+import { auditUrl, AuditFormState, GenerateOnPageSeoRecommendationsOutput, generatePostsAction } from "./actions";
 import { Packer } from "docx";
 import { saveAs } from "file-saver";
 import { createDocFromAudit } from "@/lib/doc-export";
@@ -41,7 +41,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, Download, FileText, Lightbulb, ListChecks, Pilcrow, Sparkles, MessageSquare, Mail, Instagram, Linkedin } from "lucide-react";
+import { AlertTriangle, Download, FileText, Lightbulb, ListChecks, Pilcrow, Sparkles, MessageSquare, Mail, Instagram, Linkedin, Loader2, Check } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const formSchema = z.object({
@@ -78,12 +78,70 @@ const recommendationIcons = {
     other: Sparkles,
 }
 
+type SocialPlatform = 'instagram' | 'pinterest' | 'linkedin' | 'email';
+
+function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: SocialPlatform, url: string, htmlContent: string }) {
+    const [state, formAction] = useActionState(generatePostsAction, { message: "" });
+    const { pending } = useFormStatus();
+    const [showResult, setShowResult] = useState(false);
+    const [posts, setPosts] = useState<string[]>([]);
+    
+    const platformDetails = {
+        instagram: { icon: Instagram, label: "30 Instagram Posts" },
+        pinterest: { icon: MessageSquare, label: "30 Pinterest Pins" },
+        linkedin: { icon: Linkedin, label: "30 LinkedIn Posts" },
+        email: { icon: Mail, label: "Email Swipe Copy" },
+    }
+
+    const { icon: Icon, label } = platformDetails[platform];
+
+    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        formAction(formData);
+    }
+    
+    React.useEffect(() => {
+        if(state.message === "Success" && state.data) {
+            setPosts(state.data.posts);
+            setShowResult(true);
+            setTimeout(() => setShowResult(false), 2000);
+        }
+    }, [state]);
+
+    const downloadTxt = () => {
+        const textContent = posts.join('\n\n---\n\n');
+        const blob = new Blob([textContent], { type: "text/plain;charset=utf-8" });
+        saveAs(blob, `${platform}-posts-${new URL(url).hostname}.txt`);
+    };
+
+    return (
+        <form onSubmit={handleSubmit}>
+            <input type="hidden" name="platform" value={platform} />
+            <input type="hidden" name="url" value={url} />
+            <input type="hidden" name="htmlContent" value={htmlContent} />
+            
+            {showResult ? (
+                 <Button variant="outline" onClick={downloadTxt} type="button">
+                    <Download className="mr-2 h-4 w-4" /> Download Posts
+                </Button>
+            ) : (
+                <Button variant="outline" type="submit" disabled={pending}>
+                    {pending ? <Loader2 className="animate-spin" /> : <Icon />}
+                    {pending ? 'Generating...' : label}
+                </Button>
+            )}
+        </form>
+    );
+}
+
 export function AuditForm() {
-  const initialState: FormState = { message: "", data: undefined, issues: undefined };
+  const initialState: AuditFormState = { message: "", data: undefined, issues: undefined };
   const [state, formAction] = useActionState(auditUrl, initialState);
   const { pending } = useFormStatus();
 
   const [openAccordionItems, setOpenAccordionItems] = useState<string[]>(['titleTag', 'metaDescription']);
+  const [htmlContent, setHtmlContent] = useState('');
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -110,6 +168,22 @@ export function AuditForm() {
     saveAs(blob, `seo-audit-${new URL(url).hostname}.md`);
   };
 
+  const handleFormAction = async (formData: FormData) => {
+    const url = formData.get('url') as string;
+    if (url) {
+      try {
+        const response = await fetch(url, { headers: { 'User-Agent': 'SEO-Navigator-Bot/1.0' }});
+        if (response.ok) {
+            const content = await response.text();
+            setHtmlContent(content);
+        }
+      } catch (e) {
+          // The action will handle the error display
+      }
+    }
+    formAction(formData);
+  }
+
   return (
     <div className="space-y-8">
       <Card>
@@ -120,7 +194,7 @@ export function AuditForm() {
           </CardDescription>
         </CardHeader>
         <Form {...form}>
-          <form action={formAction}>
+          <form action={handleFormAction}>
             <CardContent>
               <FormItem>
                 <FormLabel>URL</FormLabel>
@@ -203,16 +277,23 @@ export function AuditForm() {
                 <CardTitle>Social Post Ideas</CardTitle>
                 <CardDescription>Get content ideas to share on your social channels.</CardDescription>
             </CardHeader>
-            <CardContent className="text-base text-muted-foreground prose dark:prose-invert prose-p:leading-relaxed">
-                {state.data.social.socialPostIdeas}
+            <CardContent className="text-base text-muted-foreground">
+                <ul className="space-y-4">
+                {state.data.social.socialPostIdeas.map((idea, index) => (
+                    <li key={index} className="flex items-start gap-3">
+                        <Check className="h-5 w-5 text-primary mt-1 flex-shrink-0" />
+                        <span>{idea}</span>
+                    </li>
+                ))}
+                </ul>
             </CardContent>
             <CardFooter className="flex-col items-start gap-4">
               <p className="text-sm font-medium">Generate more content:</p>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline"><Instagram />30 Instagram Posts</Button>
-                <Button variant="outline"><MessageSquare />30 Pinterest Pins</Button>
-                <Button variant="outline"><Linkedin />30 LinkedIn Posts</Button>
-                <Button variant="outline"><Mail />Email Swipe Copy</Button>
+                <SocialPostGeneratorButton platform="instagram" url={state.data.url} htmlContent={htmlContent} />
+                <SocialPostGeneratorButton platform="pinterest" url={state.data.url} htmlContent={htmlContent} />
+                <SocialPostGeneratorButton platform="linkedin" url={state.data.url} htmlContent={htmlContent} />
+                <SocialPostGeneratorButton platform="email" url={state.data.url} htmlContent={htmlContent} />
               </div>
             </CardFooter>
           </Card>

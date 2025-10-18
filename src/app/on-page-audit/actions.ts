@@ -2,28 +2,42 @@
 
 import { generateOnPageSeoRecommendations, GenerateOnPageSeoRecommendationsOutput } from '@/ai/flows/generate-on-page-seo-recommendations';
 import { generateSocialPostIdeas, GenerateSocialPostIdeasOutput } from '@/ai/flows/generate-social-post-ideas';
+import { generateSocialPosts, GenerateSocialPostsOutput } from '@/ai/flows/generate-social-posts';
 import { z } from 'zod';
 
-const formSchema = z.object({
+const auditFormSchema = z.object({
   url: z.string().url({ message: 'Please enter a valid URL.' }),
 });
 
-export type FormState = {
+export type AuditFormState = {
   message: string;
   data?: {
     seo: GenerateOnPageSeoRecommendationsOutput;
     social: GenerateSocialPostIdeasOutput;
+    url: string;
   }
   issues?: string[];
 };
 
+const generatePostsFormSchema = z.object({
+  platform: z.enum(['instagram', 'pinterest', 'linkedin', 'email']),
+  url: z.string().url(),
+  htmlContent: z.string(),
+});
+
+export type GeneratePostsFormState = {
+    message: string;
+    data?: GenerateSocialPostsOutput;
+    issues?: string[];
+}
+
 export { type GenerateOnPageSeoRecommendationsOutput };
 
 export async function auditUrl(
-  prevState: FormState,
+  prevState: AuditFormState,
   formData: FormData
-): Promise<FormState> {
-  const validatedFields = formSchema.safeParse({
+): Promise<AuditFormState> {
+  const validatedFields = auditFormSchema.safeParse({
     url: formData.get('url'),
   });
 
@@ -52,7 +66,7 @@ export async function auditUrl(
       generateSocialPostIdeas({ url, htmlContent }),
     ]);
 
-    return { message: 'Success', data: { seo: seoRecommendations, social: socialPostIdeas } };
+    return { message: 'Success', data: { seo: seoRecommendations, social: socialPostIdeas, url } };
   } catch (error) {
     if (error instanceof Error) {
         if (error.message.includes('fetch failed')) {
@@ -61,5 +75,35 @@ export async function auditUrl(
         return { message: `An unexpected error occurred: ${error.message}` };
     }
     return { message: 'An unknown error occurred while trying to audit the URL.' };
+  }
+}
+
+export async function generatePostsAction(
+  prevState: GeneratePostsFormState,
+  formData: FormData
+): Promise<GeneratePostsFormState> {
+  const validatedFields = generatePostsFormSchema.safeParse({
+    platform: formData.get('platform'),
+    url: formData.get('url'),
+    htmlContent: formData.get('htmlContent'),
+  });
+
+  if (!validatedFields.success) {
+    return {
+      message: 'Error',
+      issues: validatedFields.error.flatten().fieldErrors.platform,
+    };
+  }
+  
+  const { platform, url, htmlContent } = validatedFields.data;
+
+  try {
+    const socialPosts = await generateSocialPosts({ platform, url, htmlContent });
+    return { message: 'Success', data: socialPosts };
+  } catch (error) {
+     if (error instanceof Error) {
+        return { message: `An unexpected error occurred: ${error.message}` };
+    }
+    return { message: 'An unknown error occurred while trying to generate posts.' };
   }
 }

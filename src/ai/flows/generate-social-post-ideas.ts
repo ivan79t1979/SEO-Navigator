@@ -18,7 +18,7 @@ export type GenerateSocialPostIdeasInput = z.infer<typeof GenerateSocialPostIdea
 
 const GenerateSocialPostIdeasOutputSchema = z.object({
   socialPostIdeas: z
-    .string()
+    .array(z.string())
     .describe('A list of social media post ideas tailored to the audited site.'),
 });
 export type GenerateSocialPostIdeasOutput = z.infer<typeof GenerateSocialPostIdeasOutputSchema>;
@@ -48,7 +48,7 @@ Keep the ideas short, clear, and action-focused. Mix and match the following the
 HTML Content:
 {{htmlContent}}
 
-Generate a list of compelling social post ideas based on the content.`,
+Generate a list of 5-7 compelling social post ideas based on the content. Return them as an array of strings.`,
 });
 
 const generateSocialPostIdeasFlow = ai.defineFlow(
