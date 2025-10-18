@@ -22,9 +22,26 @@ import {
 } from '@/components/ui/table';
 import { getKeywordIdeas, KeywordResearchFormState } from './actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertTriangle, Search, ArrowUp, ArrowDown } from 'lucide-react';
+import {
+  AlertTriangle,
+  Search,
+  ArrowUp,
+  ArrowDown,
+  Download,
+} from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { GenerateKeywordIdeasOutput } from '@/ai/flows/generate-keyword-ideas';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { saveAs } from 'file-saver';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import * as XLSX from 'xlsx';
+import type { KeywordIdea } from '@/ai/flows/generate-keyword-ideas';
+
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -55,7 +72,10 @@ export default function KeywordResearchPage() {
   const [state, formAction] = useActionState(getKeywordIdeas, initialState);
   const { pending } = useFormStatus();
 
-  const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection }>({ key: 'volume', direction: 'desc' });
+  const [sortConfig, setSortConfig] = useState<{
+    key: SortKey;
+    direction: SortDirection;
+  }>({ key: 'volume', direction: 'desc' });
 
   const sortedKeywords = useMemo(() => {
     if (!state.data?.keywords) {
@@ -63,10 +83,13 @@ export default function KeywordResearchPage() {
     }
     const sorted = [...state.data.keywords];
     sorted.sort((a, b) => {
-      if (a[sortConfig.key] < b[sortConfig.key]) {
+      const aValue = a[sortConfig.key];
+      const bValue = b[sortConfig.key];
+
+      if (aValue < bValue) {
         return sortConfig.direction === 'asc' ? -1 : 1;
       }
-      if (a[sortConfig.key] > b[sortConfig.key]) {
+      if (aValue > bValue) {
         return sortConfig.direction === 'asc' ? 1 : -1;
       }
       return 0;
@@ -86,9 +109,58 @@ export default function KeywordResearchPage() {
     if (sortConfig.key !== key) {
       return null;
     }
-    return sortConfig.direction === 'asc' ? <ArrowUp className="inline-block ml-2 h-4 w-4" /> : <ArrowDown className="inline-block ml-2 h-4 w-4" />;
+    return sortConfig.direction === 'asc' ? (
+      <ArrowUp className="inline-block ml-2 h-4 w-4" />
+    ) : (
+      <ArrowDown className="inline-block ml-2 h-4 w-4" />
+    );
   };
   
+  const getTopic = () => {
+    const form = document.querySelector('form');
+    if (form) {
+        const formData = new FormData(form);
+        return formData.get('topic') as string || 'keyword-research';
+    }
+    return 'keyword-research';
+  }
+
+  const exportToCSV = () => {
+    const headers = ['Keyword', 'Search Volume', 'Est. CPC (USD)', 'Competition'];
+    const csvRows = [
+      headers.join(','),
+      ...sortedKeywords.map(row => 
+        [row.keyword, row.volume, row.cpc, row.competition].join(',')
+      )
+    ].join('\n');
+    
+    const blob = new Blob([csvRows], { type: 'text/csv;charset=utf-8;' });
+    saveAs(blob, `${getTopic()}-keywords.csv`);
+  };
+
+  const exportToXLSX = () => {
+    const worksheet = XLSX.utils.json_to_sheet(sortedKeywords.map(kw => ({
+        'Keyword': kw.keyword,
+        'Search Volume': kw.volume,
+        'Est. CPC (USD)': kw.cpc,
+        'Competition': (kw.competition * 100).toFixed(0) + '%'
+    })));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Keywords');
+    XLSX.writeFile(workbook, `${getTopic()}-keywords.xlsx`);
+  };
+
+  const exportToPDF = () => {
+    const doc = new jsPDF();
+    doc.text(`Keyword Research for "${getTopic()}"`, 14, 16);
+    (doc as any).autoTable({
+        head: [['Keyword', 'Search Volume', 'Est. CPC (USD)', 'Competition']],
+        body: sortedKeywords.map(kw => [kw.keyword, kw.volume.toLocaleString(), `$${kw.cpc.toFixed(2)}`, `${(kw.competition * 100).toFixed(0)}%`]),
+        startY: 20,
+    });
+    doc.save(`${getTopic()}-keywords.pdf`);
+  };
+
 
   return (
     <Card>
@@ -123,57 +195,100 @@ export default function KeywordResearchPage() {
           {pending && <ResultsSkeleton />}
 
           {sortedKeywords.length > 0 && (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('keyword')}>
-                      Keyword {getSortIcon('keyword')}
+            <Card className="mt-6">
+              <CardHeader className="flex flex-row items-start justify-between">
+                <div>
+                  <CardTitle>Keyword Results</CardTitle>
+                  <CardDescription>
+                    Found {sortedKeywords.length} keywords for your topic.
+                  </CardDescription>
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon">
+                      <Download className="h-4 w-4" />
+                      <span className="sr-only">Download options</span>
                     </Button>
-                  </TableHead>
-                  <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('volume')}>
-                      Search Volume {getSortIcon('volume')}
-                    </Button>
-                  </TableHead>
-                  <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('cpc')}>
-                      Est. CPC (USD) {getSortIcon('cpc')}
-                    </Button>
-                  </TableHead>
-                  <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('competition')}>
-                      Competition {getSortIcon('competition')}
-                    </Button>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedKeywords.map((kw) => (
-                  <TableRow key={kw.keyword}>
-                    <TableCell className="font-medium">{kw.keyword}</TableCell>
-                    <TableCell className="text-right">
-                      {kw.volume.toLocaleString()}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      ${kw.cpc.toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {(kw.competition * 100).toFixed(0)}%
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={exportToCSV}>
+                      Download as CSV
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={exportToXLSX}>
+                      Download as XLSX
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={exportToPDF}>
+                      Download as PDF
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>
+                        <Button
+                          variant="ghost"
+                          onClick={() => requestSort('keyword')}
+                        >
+                          Keyword {getSortIcon('keyword')}
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button
+                          variant="ghost"
+                          onClick={() => requestSort('volume')}
+                        >
+                          Search Volume {getSortIcon('volume')}
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => requestSort('cpc')}>
+                          Est. CPC (USD) {getSortIcon('cpc')}
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button
+                          variant="ghost"
+                          onClick={() => requestSort('competition')}
+                        >
+                          Competition {getSortIcon('competition')}
+                        </Button>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedKeywords.map((kw) => (
+                      <TableRow key={kw.keyword}>
+                        <TableCell className="font-medium">{kw.keyword}</TableCell>
+                        <TableCell className="text-right">
+                          {kw.volume.toLocaleString()}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          ${kw.cpc.toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {(kw.competition * 100).toFixed(0)}%
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           )}
-           {state.message === 'Success' && !state.data?.keywords?.length && !pending && (
-            <Alert>
-              <AlertTitle>No Results</AlertTitle>
-              <AlertDescription>
-                The AI couldn't find any keyword ideas for that topic. Please try a different one.
-              </AlertDescription>
-            </Alert>
-          )}
+          {state.message === 'Success' &&
+            !state.data?.keywords?.length &&
+            !pending && (
+              <Alert>
+                <AlertTitle>No Results</AlertTitle>
+                <AlertDescription>
+                  The AI couldn't find any keyword ideas for that topic. Please
+                  try a different one.
+                </AlertDescription>
+              </Alert>
+            )}
         </CardContent>
         <CardFooter>
           <SubmitButton />

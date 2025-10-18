@@ -5,6 +5,7 @@
  * - generateKeywordIdeas - Generates a list of keyword ideas.
  * - GenerateKeywordIdeasInput - The input type for the function.
  * - GenerateKeywordIdeasOutput - The return type for the function.
+ * - KeywordIdea - The type for a single keyword idea.
  */
 
 import { ai } from '@/ai/genkit';
@@ -16,6 +17,7 @@ const KeywordIdeaSchema = z.object({
   cpc: z.number().describe('The estimated cost-per-click in USD.'),
   competition: z.number().min(0).max(1).describe('The competition level, from 0 (low) to 1 (high).'),
 });
+export type KeywordIdea = z.infer<typeof KeywordIdeaSchema>;
 
 const GenerateKeywordIdeasInputSchema = z.object({
   topic: z.string().describe('The topic or seed keyword to generate ideas from.'),
@@ -46,17 +48,6 @@ For each keyword, provide the following metrics:
 Return the results as an array of objects.`,
   });
 
-  const generateKeywordIdeasFlow = ai.defineFlow(
-    {
-      name: 'generateKeywordIdeasFlow',
-      inputSchema: GenerateKeywordIdeasInputSchema,
-      outputSchema: GenerateKeywordIdeasOutputSchema,
-    },
-    async (input) => {
-      const { output } = await prompt(input);
-      return output!;
-    }
-  );
-  
-  return generateKeywordIdeasFlow(input);
+  const { output } = await prompt(input);
+  return output!;
 }
