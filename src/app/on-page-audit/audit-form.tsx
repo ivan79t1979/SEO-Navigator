@@ -111,19 +111,28 @@ export function AuditForm() {
         if (auditResultsRef.current) {
             html2canvas(auditResultsRef.current).then((canvas) => {
                 const imgData = canvas.toDataURL('image/png');
-                const pdf = new jsPDF('p', 'px', 'a4');
+                const pdf = new jsPDF('p', 'mm', 'a4');
                 const pdfWidth = pdf.internal.pageSize.getWidth();
                 const pdfHeight = pdf.internal.pageSize.getHeight();
+                
                 const canvasWidth = canvas.width;
                 const canvasHeight = canvas.height;
                 const ratio = canvasWidth / pdfWidth;
-                const finalHeight = canvasHeight / ratio;
+                const imgHeight = canvasHeight / ratio;
+                
+                let heightLeft = imgHeight;
+                let position = 0;
 
-                if (finalHeight > pdfHeight) {
-                    console.warn("Content too long for one page. Consider a multi-page solution for PDFs.");
+                pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+                heightLeft -= pdfHeight;
+
+                while (heightLeft > 0) {
+                    position = heightLeft - imgHeight;
+                    pdf.addPage();
+                    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
+                    heightLeft -= pdfHeight;
                 }
                 
-                pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, finalHeight);
                 pdf.save(`seo-audit-${new URL(url).hostname}.pdf`);
             });
         }
