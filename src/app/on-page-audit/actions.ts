@@ -1,6 +1,7 @@
 "use server";
 
 import { generateOnPageSeoRecommendations, GenerateOnPageSeoRecommendationsOutput } from '@/ai/flows/generate-on-page-seo-recommendations';
+import { generateSocialPostIdeas, GenerateSocialPostIdeasOutput } from '@/ai/flows/generate-social-post-ideas';
 import { z } from 'zod';
 
 const formSchema = z.object({
@@ -9,7 +10,10 @@ const formSchema = z.object({
 
 export type FormState = {
   message: string;
-  data?: GenerateOnPageSeoRecommendationsOutput;
+  data?: {
+    seo: GenerateOnPageSeoRecommendationsOutput;
+    social: GenerateSocialPostIdeasOutput;
+  }
   issues?: string[];
 };
 
@@ -43,9 +47,12 @@ export async function auditUrl(
         return { message: "The URL returned empty content. Please check if the page is accessible." };
     }
 
-    const recommendations = await generateOnPageSeoRecommendations({ url, htmlContent });
+    const [seoRecommendations, socialPostIdeas] = await Promise.all([
+      generateOnPageSeoRecommendations({ url, htmlContent }),
+      generateSocialPostIdeas({ url, htmlContent }),
+    ]);
 
-    return { message: 'Success', data: recommendations };
+    return { message: 'Success', data: { seo: seoRecommendations, social: socialPostIdeas } };
   } catch (error) {
     if (error instanceof Error) {
         if (error.message.includes('fetch failed')) {

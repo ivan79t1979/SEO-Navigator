@@ -41,7 +41,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, Download, FileText, Lightbulb, ListChecks, Pilcrow, Sparkles } from "lucide-react";
+import { AlertTriangle, Download, FileText, Lightbulb, ListChecks, Pilcrow, Sparkles, MessageSquare, Mail, Instagram, Linkedin } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const formSchema = z.object({
@@ -151,51 +151,72 @@ export function AuditForm() {
       )}
       
       {state.data && (
-        <Card ref={auditResultsRef}>
-            <CardHeader className="flex flex-row items-start justify-between">
-                <div>
-                    <CardTitle>Audit Results for {new URL(form.getValues('url')).hostname}</CardTitle>
-                    <CardDescription>Recommendations to improve your on-page SEO.</CardDescription>
-                </div>
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="icon">
-                            <Download className="h-4 w-4" />
-                            <span className="sr-only">Download options</span>
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => downloadDocx(state.data!, form.getValues('url'))}>
-                            Download as DOCX
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => downloadMd(state.data!, form.getValues('url'))}>
-                            Download as MD
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+        <>
+          <Card ref={auditResultsRef}>
+              <CardHeader className="flex flex-row items-start justify-between">
+                  <div>
+                      <CardTitle>Audit Results for {new URL(form.getValues('url')).hostname}</CardTitle>
+                      <CardDescription>Recommendations to improve your on-page SEO.</CardDescription>
+                  </div>
+                  <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                          <Button variant="outline" size="icon">
+                              <Download className="h-4 w-4" />
+                              <span className="sr-only">Download options</span>
+                          </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => downloadDocx(state.data!.seo, form.getValues('url'))}>
+                              Download as DOCX
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => downloadMd(state.data!.seo, form.getValues('url'))}>
+                              Download as MD
+                          </DropdownMenuItem>
+                      </DropdownMenuContent>
+                  </DropdownMenu>
+              </CardHeader>
+              <CardContent>
+                  <Accordion type="multiple" value={openAccordionItems} onValueChange={setOpenAccordionItems} className="w-full">
+                      {Object.entries(state.data.seo).map(([key, value]) => {
+                          const Icon = recommendationIcons[key as keyof typeof recommendationIcons] || Lightbulb;
+                          const title = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+                          return (
+                              <AccordionItem key={key} value={key}>
+                                  <AccordionTrigger className="text-lg">
+                                      <div className="flex items-center gap-3">
+                                          <Icon className="h-5 w-5 text-primary" />
+                                          {title}
+                                      </div>
+                                  </AccordionTrigger>
+                                  <AccordionContent className="text-base text-muted-foreground prose dark:prose-invert prose-p:leading-relaxed">
+                                      {value}
+                                  </AccordionContent>
+                              </AccordionItem>
+                          );
+                      })}
+                  </Accordion>
+              </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+                <CardTitle>Social Post Ideas</CardTitle>
+                <CardDescription>Get content ideas to share on your social channels.</CardDescription>
             </CardHeader>
-            <CardContent>
-                <Accordion type="multiple" value={openAccordionItems} onValueChange={setOpenAccordionItems} className="w-full">
-                    {Object.entries(state.data).map(([key, value]) => {
-                        const Icon = recommendationIcons[key as keyof typeof recommendationIcons] || Lightbulb;
-                        const title = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
-                        return (
-                            <AccordionItem key={key} value={key}>
-                                <AccordionTrigger className="text-lg">
-                                    <div className="flex items-center gap-3">
-                                        <Icon className="h-5 w-5 text-primary" />
-                                        {title}
-                                    </div>
-                                </AccordionTrigger>
-                                <AccordionContent className="text-base text-muted-foreground prose dark:prose-invert prose-p:leading-relaxed">
-                                    {value}
-                                </AccordionContent>
-                            </AccordionItem>
-                        );
-                    })}
-                </Accordion>
+            <CardContent className="text-base text-muted-foreground prose dark:prose-invert prose-p:leading-relaxed">
+                {state.data.social.socialPostIdeas}
             </CardContent>
-        </Card>
+            <CardFooter className="flex-col items-start gap-4">
+              <p className="text-sm font-medium">Generate more content:</p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline"><Instagram />30 Instagram Posts</Button>
+                <Button variant="outline"><MessageSquare />30 Pinterest Pins</Button>
+                <Button variant="outline"><Linkedin />30 LinkedIn Posts</Button>
+                <Button variant="outline"><Mail />Email Swipe Copy</Button>
+              </div>
+            </CardFooter>
+          </Card>
+        </>
       )}
     </div>
   );
