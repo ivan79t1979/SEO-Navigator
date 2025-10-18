@@ -41,9 +41,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertTriangle, Download, FileText, Lightbulb, ListChecks, Pilcrow, Sparkles, MessageSquare, Mail, Instagram, Loader2, Check, Youtube } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 const formSchema = z.object({
   url: z.string().url({ message: "Please enter a valid URL." }),
@@ -83,9 +93,9 @@ type SocialPlatform = 'instagram' | 'pinterest' | 'youtube' | 'email';
 
 function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: SocialPlatform, url: string, htmlContent: string }) {
     const initialState: GeneratePostsFormState = { message: "" };
-    const formRef = useRef<HTMLFormElement>(null);
     const [state, formAction] = useActionState(generatePostsAction, initialState);
-    const [showResult, setShowResult] = useState(false);
+    const { pending } = useFormStatus();
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
 
     const platformDetails = {
         instagram: { icon: Instagram, label: "30 Instagram Posts" },
@@ -97,8 +107,8 @@ function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: S
     const { icon: Icon, label } = platformDetails[platform];
     
     useEffect(() => {
-        if(state.message === "Success" && state.data) {
-            setShowResult(true);
+        if (state.message === "Success" && state.data) {
+            setIsDialogOpen(true);
         }
     }, [state]);
 
@@ -107,35 +117,44 @@ function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: S
         const textContent = state.data.posts.join('\n\n---\n\n');
         const blob = new Blob([textContent], { type: "text/plain;charset=utf-8" });
         saveAs(blob, `${platform}-posts-${new URL(url).hostname}.txt`);
-        setShowResult(false);
-        formRef.current?.reset();
     };
-
-    const StatusButton = () => {
-        const { pending } = useFormStatus();
-        
-        if (showResult) {
-            return (
-                <Button variant="outline" onClick={downloadTxt} type="button">
-                    <Download className="mr-2 h-4 w-4" /> Download Posts
-                </Button>
-            )
-        }
-
-        return (
+    
+    return (
+        <form action={formAction}>
+            <input type="hidden" name="platform" value={platform} />
+            <input type="hidden" name="url" value={url} />
+            <input type="hidden" name="htmlContent" value={htmlContent} />
             <Button variant="outline" type="submit" disabled={pending}>
                 {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Icon className="mr-2 h-4 w-4" />}
                 {pending ? 'Generating...' : label}
             </Button>
-        )
-    }
-    
-    return (
-        <form action={formAction} ref={formRef}>
-            <input type="hidden" name="platform" value={platform} />
-            <input type="hidden" name="url" value={url} />
-            <input type="hidden" name="htmlContent" value={htmlContent} />
-            <StatusButton />
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogContent className="max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Generated {label}</DialogTitle>
+                        <DialogDescription>
+                            Here are the generated posts for {platform}. You can review them here and download them as a text file.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ScrollArea className="h-96 w-full rounded-md border p-4">
+                       <ul className="space-y-4">
+                            {state.data?.posts.map((post, index) => (
+                                <li key={index} className="border-b pb-4 last:border-b-0 last:pb-0">
+                                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{post}</p>
+                                </li>
+                            ))}
+                        </ul>
+                    </ScrollArea>
+                    <DialogFooter>
+                        <DialogClose asChild>
+                            <Button variant="outline">Close</Button>
+                        </DialogClose>
+                        <Button onClick={downloadTxt}>
+                            <Download className="mr-2 h-4 w-4" /> Download Posts
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </form>
     );
 }
@@ -219,7 +238,7 @@ export function AuditForm() {
       {state.message === "Error" && !state.issues && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Audit Failed</AlertTitle>
+          <AuditTitle>Audit Failed</AuditTitle>
           <AlertDescription>{state.message}</AlertDescription>
         </Alert>
       )}
@@ -320,3 +339,5 @@ export function AuditForm() {
     </div>
   );
 }
+
+    
