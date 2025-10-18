@@ -7,7 +7,7 @@ import { generateSocialPosts, GenerateSocialPostsOutput } from '@/ai/flows/gener
 import { z } from 'zod';
 
 const auditFormSchema = z.object({
-  url: z.string().url({ message: 'Please enter a valid URL.' }),
+  url: z.string().min(1, { message: 'Please enter a valid URL or domain.' }),
 });
 
 export type AuditFormState = {
@@ -35,6 +35,24 @@ export type GeneratePostsFormState = {
 
 export { type GenerateOnPageSeoRecommendationsOutput };
 
+
+function formatUrl(input: string): string {
+    // Check if the input is likely a domain name without a protocol
+    if (!/^(https?:\/\/)/i.test(input)) {
+        try {
+            // Check if it's a valid hostname
+            const url = new URL(`https://${input}`);
+            if (url.hostname === input) {
+                return `https://${input}`;
+            }
+        } catch (e) {
+            // fall through
+        }
+    }
+    return input;
+}
+
+
 export async function auditUrl(
   prevState: AuditFormState,
   formData: FormData
@@ -50,7 +68,18 @@ export async function auditUrl(
     };
   }
 
-  const { url } = validatedFields.data;
+  const rawUrl = validatedFields.data.url;
+  const url = formatUrl(rawUrl);
+
+  // Zod validation for the formatted URL
+  const urlValidation = z.string().url({ message: 'Please enter a valid URL or domain.' }).safeParse(url);
+  if(!urlValidation.success) {
+    return {
+      message: 'Error',
+      issues: urlValidation.error.flatten().formErrors,
+    }
+  }
+
 
   try {
     const response = await fetch(url, { headers: { 'User-Agent': 'SEO-Navigator-Bot/1.0' } });

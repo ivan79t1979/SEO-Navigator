@@ -56,7 +56,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 const formSchema = z.object({
-  url: z.string().url({ message: "Please enter a valid URL." }),
+  url: z.string().min(1, { message: "Please enter a valid URL or domain." }),
 });
 
 function SubmitButton() {
@@ -209,14 +209,14 @@ export function AuditForm() {
         <CardHeader>
           <CardTitle>On-Page SEO Audit</CardTitle>
           <CardDescription>
-            Enter a URL to get AI-powered on-page SEO recommendations.
+            Enter a URL or domain to get AI-powered on-page SEO recommendations.
           </CardDescription>
         </CardHeader>
         <Form {...form}>
           <form action={formAction} ref={formRef}>
             <CardContent>
               <FormItem>
-                <FormLabel>URL</FormLabel>
+                <FormLabel>URL or Domain</FormLabel>
                 <FormControl>
                   <Input
                     placeholder="https://example.com/blog/my-post"
@@ -238,7 +238,7 @@ export function AuditForm() {
       {state.message === "Error" && !state.issues && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
-          <AuditTitle>Audit Failed</AuditTitle>
+          <AlertTitle>Audit Failed</AlertTitle>
           <AlertDescription>{state.message}</AlertDescription>
         </Alert>
       )}
@@ -339,5 +339,3 @@ export function AuditForm() {
     </div>
   );
 }
-
-    

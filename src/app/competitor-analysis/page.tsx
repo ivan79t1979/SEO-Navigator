@@ -127,12 +127,7 @@ export default function CompetitorAnalysisPage() {
   };
   
   const getDomain = () => {
-    const form = document.querySelector('form');
-    if (form) {
-        const formData = new FormData(form);
-        return formData.get('domain') as string || 'competitor-analysis';
-    }
-    return 'competitor-analysis';
+    return state.domain || 'competitor-analysis';
   }
   
   const exportToCSV = () => {
@@ -207,7 +202,7 @@ export default function CompetitorAnalysisPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               name="domain"
-              placeholder="Enter a domain (e.g., yoursite.com)"
+              placeholder="Enter a domain or URL (e.g., yoursite.com)"
               className="pl-10"
             />
           </div>
