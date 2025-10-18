@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -85,6 +85,8 @@ export function AuditForm() {
   const [state, formAction] = useFormState(auditUrl, initialState);
   const { pending } = useFormStatus();
 
+  const [openAccordionItems, setOpenAccordionItems] = useState<string[]>(['titleTag', 'metaDescription']);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -101,25 +103,31 @@ export function AuditForm() {
   };
 
   const downloadPdf = (url: string) => {
-    if (auditResultsRef.current) {
-        html2canvas(auditResultsRef.current).then((canvas) => {
-            const imgData = canvas.toDataURL('image/png');
-            const pdf = new jsPDF('p', 'px', 'a4');
-            const pdfWidth = pdf.internal.pageSize.getWidth();
-            const pdfHeight = pdf.internal.pageSize.getHeight();
-            const canvasWidth = canvas.width;
-            const canvasHeight = canvas.height;
-            const ratio = canvasWidth / pdfWidth;
-            const finalHeight = canvasHeight / ratio;
+    const allItemKeys = Object.keys(state.data || {});
+    setOpenAccordionItems(allItemKeys);
 
-            if (finalHeight > pdfHeight) {
-                console.warn("Content too long for one page. Consider a multi-page solution for PDFs.");
-            }
-            
-            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, finalHeight);
-            pdf.save(`seo-audit-${new URL(url).hostname}.pdf`);
-        });
-    }
+    // Allow time for the DOM to update before generating PDF
+    setTimeout(() => {
+        if (auditResultsRef.current) {
+            html2canvas(auditResultsRef.current).then((canvas) => {
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF('p', 'px', 'a4');
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+                const canvasWidth = canvas.width;
+                const canvasHeight = canvas.height;
+                const ratio = canvasWidth / pdfWidth;
+                const finalHeight = canvasHeight / ratio;
+
+                if (finalHeight > pdfHeight) {
+                    console.warn("Content too long for one page. Consider a multi-page solution for PDFs.");
+                }
+                
+                pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, finalHeight);
+                pdf.save(`seo-audit-${new URL(url).hostname}.pdf`);
+            });
+        }
+    }, 100);
   };
 
   const downloadMd = (data: GenerateOnPageSeoRecommendationsOutput, url: string) => {
@@ -200,7 +208,7 @@ export function AuditForm() {
                 </DropdownMenu>
             </CardHeader>
             <CardContent>
-                <Accordion type="multiple" defaultValue={['titleTag', 'metaDescription']} className="w-full">
+                <Accordion type="multiple" value={openAccordionItems} onValueChange={setOpenAccordionItems} className="w-full">
                     {Object.entries(state.data).map(([key, value]) => {
                         const Icon = recommendationIcons[key as keyof typeof recommendationIcons] || Lightbulb;
                         const title = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
