@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useRef, useState, useActionState, useEffect } from "react";
+import { useRef, useState, useActionState, useEffect, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -94,7 +94,7 @@ type SocialPlatform = 'instagram' | 'pinterest' | 'youtube' | 'email';
 function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: SocialPlatform, url: string, htmlContent: string }) {
     const initialState: GeneratePostsFormState = { message: "" };
     const [state, formAction] = useActionState(generatePostsAction, initialState);
-    const { pending } = useFormStatus();
+    const [isPending, startTransition] = useTransition();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
 
     const platformDetails = {
@@ -118,15 +118,21 @@ function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: S
         const blob = new Blob([textContent], { type: "text/plain;charset=utf-8" });
         saveAs(blob, `${platform}-posts-${new URL(url).hostname}.txt`);
     };
+
+    const handleFormAction = (formData: FormData) => {
+        startTransition(() => {
+            formAction(formData);
+        });
+    }
     
     return (
-        <form action={formAction}>
+        <form action={handleFormAction}>
             <input type="hidden" name="platform" value={platform} />
             <input type="hidden" name="url" value={url} />
             <input type="hidden" name="htmlContent" value={htmlContent} />
-            <Button variant="outline" type="submit" disabled={pending}>
-                {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Icon className="mr-2 h-4 w-4" />}
-                {pending ? 'Generating...' : label}
+            <Button variant="outline" type="submit" disabled={isPending}>
+                {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Icon className="mr-2 h-4 w-4" />}
+                {isPending ? 'Generating...' : label}
             </Button>
             <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                 <DialogContent className="max-w-2xl">
