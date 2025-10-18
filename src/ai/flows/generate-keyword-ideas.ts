@@ -10,7 +10,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
-export const KeywordIdeaSchema = z.object({
+const KeywordIdeaSchema = z.object({
   keyword: z.string().describe('The keyword idea.'),
   volume: z.number().describe('The estimated monthly search volume.'),
   cpc: z.number().describe('The estimated cost-per-click in USD.'),
@@ -31,14 +31,11 @@ export type GenerateKeywordIdeasOutput = z.infer<typeof GenerateKeywordIdeasOutp
 export async function generateKeywordIdeas(
   input: GenerateKeywordIdeasInput
 ): Promise<GenerateKeywordIdeasOutput> {
-  return generateKeywordIdeasFlow(input);
-}
-
-const prompt = ai.definePrompt({
-  name: 'generateKeywordIdeasPrompt',
-  input: { schema: GenerateKeywordIdeasInputSchema },
-  output: { schema: GenerateKeywordIdeasOutputSchema },
-  prompt: `You are an SEO expert specializing in keyword research.
+  const prompt = ai.definePrompt({
+    name: 'generateKeywordIdeasPrompt',
+    input: { schema: GenerateKeywordIdeasInputSchema },
+    output: { schema: GenerateKeywordIdeasOutputSchema },
+    prompt: `You are an SEO expert specializing in keyword research.
 Based on the topic "{{topic}}", generate a list of 15-20 related keyword ideas.
 
 For each keyword, provide the following metrics:
@@ -47,16 +44,19 @@ For each keyword, provide the following metrics:
 - Competition level (a score from 0.0 to 1.0, where 1.0 is the highest competition)
 
 Return the results as an array of objects.`,
-});
+  });
 
-const generateKeywordIdeasFlow = ai.defineFlow(
-  {
-    name: 'generateKeywordIdeasFlow',
-    inputSchema: GenerateKeywordIdeasInputSchema,
-    outputSchema: GenerateKeywordIdeasOutputSchema,
-  },
-  async (input) => {
-    const { output } = await prompt(input);
-    return output!;
-  }
-);
+  const generateKeywordIdeasFlow = ai.defineFlow(
+    {
+      name: 'generateKeywordIdeasFlow',
+      inputSchema: GenerateKeywordIdeasInputSchema,
+      outputSchema: GenerateKeywordIdeasOutputSchema,
+    },
+    async (input) => {
+      const { output } = await prompt(input);
+      return output!;
+    }
+  );
+  
+  return generateKeywordIdeasFlow(input);
+}
