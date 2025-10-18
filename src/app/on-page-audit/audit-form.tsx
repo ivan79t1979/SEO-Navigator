@@ -1,11 +1,12 @@
+
 "use client";
 
-import { useRef, useState, useActionState } from "react";
+import { useRef, useState, useActionState, useEffect } from "react";
 import { useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { auditUrl, AuditFormState, GenerateOnPageSeoRecommendationsOutput, generatePostsAction } from "./actions";
+import { auditUrl, AuditFormState, GenerateOnPageSeoRecommendationsOutput, generatePostsAction, GeneratePostsFormState } from "./actions";
 import { Packer } from "docx";
 import { saveAs } from "file-saver";
 import { createDocFromAudit } from "@/lib/doc-export";
@@ -81,8 +82,9 @@ const recommendationIcons = {
 type SocialPlatform = 'instagram' | 'pinterest' | 'linkedin' | 'email';
 
 function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: SocialPlatform, url: string, htmlContent: string }) {
-    const [state, formAction] = useActionState(generatePostsAction, { message: "" });
-    const { pending } = useFormStatus();
+    const initialState: GeneratePostsFormState = { message: "" };
+    const [state, formAction] = useActionState(generatePostsAction, initialState);
+    const [isPending, setIsPending] = useState(false);
     const [showResult, setShowResult] = useState(false);
     const [posts, setPosts] = useState<string[]>([]);
     
@@ -94,14 +96,9 @@ function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: S
     }
 
     const { icon: Icon, label } = platformDetails[platform];
-
-    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-        e.preventDefault();
-        const formData = new FormData(e.currentTarget);
-        formAction(formData);
-    }
     
-    React.useEffect(() => {
+    useEffect(() => {
+        setIsPending(false);
         if(state.message === "Success" && state.data) {
             setPosts(state.data.posts);
             setShowResult(true);
@@ -114,9 +111,12 @@ function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: S
         const blob = new Blob([textContent], { type: "text/plain;charset=utf-8" });
         saveAs(blob, `${platform}-posts-${new URL(url).hostname}.txt`);
     };
-
+    
     return (
-        <form onSubmit={handleSubmit}>
+        <form action={(formData) => {
+            setIsPending(true);
+            formAction(formData);
+        }}>
             <input type="hidden" name="platform" value={platform} />
             <input type="hidden" name="url" value={url} />
             <input type="hidden" name="htmlContent" value={htmlContent} />
@@ -126,9 +126,9 @@ function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: S
                     <Download className="mr-2 h-4 w-4" /> Download Posts
                 </Button>
             ) : (
-                <Button variant="outline" type="submit" disabled={pending}>
-                    {pending ? <Loader2 className="animate-spin" /> : <Icon />}
-                    {pending ? 'Generating...' : label}
+                <Button variant="outline" type="submit" disabled={isPending}>
+                    {isPending ? <Loader2 className="animate-spin" /> : <Icon />}
+                    {isPending ? 'Generating...' : label}
                 </Button>
             )}
         </form>
@@ -138,7 +138,6 @@ function SocialPostGeneratorButton({ platform, url, htmlContent }: { platform: S
 export function AuditForm() {
   const initialState: AuditFormState = { message: "", data: undefined, issues: undefined };
   const [state, formAction] = useActionState(auditUrl, initialState);
-  const { pending } = useFormStatus();
 
   const [openAccordionItems, setOpenAccordionItems] = useState<string[]>(['titleTag', 'metaDescription']);
   const [htmlContent, setHtmlContent] = useState('');
@@ -151,6 +150,29 @@ export function AuditForm() {
   });
   
   const auditResultsRef = useRef<HTMLDivElement>(null);
+  
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (state.message === "Success" && state.data?.url) {
+      const fetchContent = async () => {
+        const formData = new FormData();
+        formData.append('url', state.data.url);
+        try {
+            // We can't directly call fetch here as it may be blocked by CORS
+            // Instead we can use a server action or another mechanism if we need to get client-side content
+            // For now, we rely on the server-side fetch from the action
+            if(state.data.htmlContent) {
+                setHtmlContent(state.data.htmlContent);
+            }
+        } catch(e) {
+            console.error("could not fetch content", e);
+        }
+      };
+      fetchContent();
+    }
+  }, [state.message, state.data?.url, state.data?.htmlContent]);
+
 
   const downloadDocx = async (data: GenerateOnPageSeoRecommendationsOutput, url: string) => {
     const doc = createDocFromAudit(data, new URL(url).hostname);
@@ -168,22 +190,6 @@ export function AuditForm() {
     saveAs(blob, `seo-audit-${new URL(url).hostname}.md`);
   };
 
-  const handleFormAction = async (formData: FormData) => {
-    const url = formData.get('url') as string;
-    if (url) {
-      try {
-        const response = await fetch(url, { headers: { 'User-Agent': 'SEO-Navigator-Bot/1.0' }});
-        if (response.ok) {
-            const content = await response.text();
-            setHtmlContent(content);
-        }
-      } catch (e) {
-          // The action will handle the error display
-      }
-    }
-    formAction(formData);
-  }
-
   return (
     <div className="space-y-8">
       <Card>
@@ -194,7 +200,7 @@ export function AuditForm() {
           </CardDescription>
         </CardHeader>
         <Form {...form}>
-          <form action={handleFormAction}>
+          <form action={formAction} ref={formRef}>
             <CardContent>
               <FormItem>
                 <FormLabel>URL</FormLabel>
@@ -214,7 +220,7 @@ export function AuditForm() {
         </Form>
       </Card>
 
-      {pending && <RecommendationsSkeleton />}
+      {form.formState.isSubmitting && <RecommendationsSkeleton />}
 
       {state.message === "Error" && !state.issues && (
         <Alert variant="destructive">
@@ -290,10 +296,10 @@ export function AuditForm() {
             <CardFooter className="flex-col items-start gap-4">
               <p className="text-sm font-medium">Generate more content:</p>
               <div className="flex flex-wrap gap-2">
-                <SocialPostGeneratorButton platform="instagram" url={state.data.url} htmlContent={htmlContent} />
-                <SocialPostGeneratorButton platform="pinterest" url={state.data.url} htmlContent={htmlContent} />
-                <SocialPostGeneratorButton platform="linkedin" url={state.data.url} htmlContent={htmlContent} />
-                <SocialPostGeneratorButton platform="email" url={state.data.url} htmlContent={htmlContent} />
+                <SocialPostGeneratorButton platform="instagram" url={state.data.url} htmlContent={state.data.htmlContent} />
+                <SocialPostGeneratorButton platform="pinterest" url={state.data.url} htmlContent={state.data.htmlContent} />
+                <SocialPostGeneratorButton platform="linkedin" url={state.data.url} htmlContent={state.data.htmlContent} />
+                <SocialPostGeneratorButton platform="email" url={state.data.url} htmlContent={state.data.htmlContent} />
               </div>
             </CardFooter>
           </Card>

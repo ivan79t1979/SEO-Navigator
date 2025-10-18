@@ -1,3 +1,4 @@
+
 "use server";
 
 import { generateOnPageSeoRecommendations, GenerateOnPageSeoRecommendationsOutput } from '@/ai/flows/generate-on-page-seo-recommendations';
@@ -15,6 +16,7 @@ export type AuditFormState = {
     seo: GenerateOnPageSeoRecommendationsOutput;
     social: GenerateSocialPostIdeasOutput;
     url: string;
+    htmlContent: string;
   }
   issues?: string[];
 };
@@ -66,7 +68,7 @@ export async function auditUrl(
       generateSocialPostIdeas({ url, htmlContent }),
     ]);
 
-    return { message: 'Success', data: { seo: seoRecommendations, social: socialPostIdeas, url } };
+    return { message: 'Success', data: { seo: seoRecommendations, social: socialPostIdeas, url, htmlContent } };
   } catch (error) {
     if (error instanceof Error) {
         if (error.message.includes('fetch failed')) {
