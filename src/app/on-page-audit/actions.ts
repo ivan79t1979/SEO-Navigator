@@ -13,6 +13,8 @@ export type FormState = {
   issues?: string[];
 };
 
+export { type GenerateOnPageSeoRecommendationsOutput };
+
 export async function auditUrl(
   prevState: FormState,
   formData: FormData

@@ -1,10 +1,16 @@
 "use client";
 
+import { useRef } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { auditUrl, FormState } from "./actions";
+import { auditUrl, FormState, GenerateOnPageSeoRecommendationsOutput } from "./actions";
+import { Packer } from "docx";
+import { saveAs } from "file-saver";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
+import { createDocFromAudit } from "@/lib/doc-export";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -30,8 +36,14 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { AlertTriangle, FileText, Lightbulb, ListChecks, Pilcrow, Sparkles } from "lucide-react";
+import { AlertTriangle, Download, FileText, Lightbulb, ListChecks, Pilcrow, Sparkles } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const formSchema = z.object({
@@ -79,6 +91,46 @@ export function AuditForm() {
       url: "",
     },
   });
+  
+  const auditResultsRef = useRef<HTMLDivElement>(null);
+
+  const downloadDocx = async (data: GenerateOnPageSeoRecommendationsOutput, url: string) => {
+    const doc = createDocFromAudit(data, new URL(url).hostname);
+    const blob = await Packer.toBlob(doc);
+    saveAs(blob, `seo-audit-${new URL(url).hostname}.docx`);
+  };
+
+  const downloadPdf = (url: string) => {
+    if (auditResultsRef.current) {
+        html2canvas(auditResultsRef.current).then((canvas) => {
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF('p', 'px', 'a4');
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            const canvasWidth = canvas.width;
+            const canvasHeight = canvas.height;
+            const ratio = canvasWidth / pdfWidth;
+            const finalHeight = canvasHeight / ratio;
+
+            if (finalHeight > pdfHeight) {
+                console.warn("Content too long for one page. Consider a multi-page solution for PDFs.");
+            }
+            
+            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, finalHeight);
+            pdf.save(`seo-audit-${new URL(url).hostname}.pdf`);
+        });
+    }
+  };
+
+  const downloadMd = (data: GenerateOnPageSeoRecommendationsOutput, url: string) => {
+    let mdContent = `# SEO Audit Results for ${new URL(url).hostname}\n\n`;
+    for (const [key, value] of Object.entries(data)) {
+        const title = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+        mdContent += `## ${title}\n\n${value}\n\n`;
+    }
+    const blob = new Blob([mdContent], { type: "text/markdown;charset=utf-8" });
+    saveAs(blob, `seo-audit-${new URL(url).hostname}.md`);
+  };
 
   return (
     <div className="space-y-8">
@@ -121,10 +173,31 @@ export function AuditForm() {
       )}
       
       {state.data && (
-        <Card>
-            <CardHeader>
-                <CardTitle>Audit Results for {new URL(form.getValues('url')).hostname}</CardTitle>
-                <CardDescription>Recommendations to improve your on-page SEO.</CardDescription>
+        <Card ref={auditResultsRef}>
+            <CardHeader className="flex flex-row items-start justify-between">
+                <div>
+                    <CardTitle>Audit Results for {new URL(form.getValues('url')).hostname}</CardTitle>
+                    <CardDescription>Recommendations to improve your on-page SEO.</CardDescription>
+                </div>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon">
+                            <Download className="h-4 w-4" />
+                            <span className="sr-only">Download options</span>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => downloadDocx(state.data!, form.getValues('url'))}>
+                            Download as DOCX
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => downloadPdf(form.getValues('url'))}>
+                            Download as PDF
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => downloadMd(state.data!, form.getValues('url'))}>
+                            Download as MD
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </CardHeader>
             <CardContent>
                 <Accordion type="multiple" defaultValue={['titleTag', 'metaDescription']} className="w-full">
