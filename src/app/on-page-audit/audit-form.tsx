@@ -8,8 +8,6 @@ import { z } from "zod";
 import { auditUrl, FormState, GenerateOnPageSeoRecommendationsOutput } from "./actions";
 import { Packer } from "docx";
 import { saveAs } from "file-saver";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
 import { createDocFromAudit } from "@/lib/doc-export";
 
 import { Button } from "@/components/ui/button";
@@ -102,43 +100,6 @@ export function AuditForm() {
     saveAs(blob, `seo-audit-${new URL(url).hostname}.docx`);
   };
 
-  const downloadPdf = (url: string) => {
-    const allItemKeys = Object.keys(state.data || {});
-    setOpenAccordionItems(allItemKeys);
-
-    // Allow time for the DOM to update before generating PDF
-    setTimeout(() => {
-        if (auditResultsRef.current) {
-            html2canvas(auditResultsRef.current).then((canvas) => {
-                const imgData = canvas.toDataURL('image/png');
-                const pdf = new jsPDF('p', 'mm', 'a4');
-                const pdfWidth = pdf.internal.pageSize.getWidth();
-                const pdfHeight = pdf.internal.pageSize.getHeight();
-                
-                const canvasWidth = canvas.width;
-                const canvasHeight = canvas.height;
-                const ratio = canvasWidth / pdfWidth;
-                const imgHeight = canvasHeight / ratio;
-                
-                let heightLeft = imgHeight;
-                let position = 0;
-
-                pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
-                heightLeft -= pdfHeight;
-
-                while (heightLeft > 0) {
-                    position = heightLeft - imgHeight;
-                    pdf.addPage();
-                    pdf.addImage(imgData, 'PNG', 0, position, pdfWidth, imgHeight);
-                    heightLeft -= pdfHeight;
-                }
-                
-                pdf.save(`seo-audit-${new URL(url).hostname}.pdf`);
-            });
-        }
-    }, 100);
-  };
-
   const downloadMd = (data: GenerateOnPageSeoRecommendationsOutput, url: string) => {
     let mdContent = `# SEO Audit Results for ${new URL(url).hostname}\n\n`;
     for (const [key, value] of Object.entries(data)) {
@@ -206,9 +167,6 @@ export function AuditForm() {
                     <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => downloadDocx(state.data!, form.getValues('url'))}>
                             Download as DOCX
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => downloadPdf(form.getValues('url'))}>
-                            Download as PDF
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => downloadMd(state.data!, form.getValues('url'))}>
                             Download as MD
