@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useActionState, useMemo, useState } from 'react';
+import { useActionState, useMemo, useState, useEffect } from 'react';
 import { useFormStatus } from 'react-dom';
 import {
   Card,
@@ -72,6 +73,8 @@ export default function KeywordResearchPage() {
   const [state, formAction] = useActionState(getKeywordIdeas, initialState);
   const { pending } = useFormStatus();
 
+  const [currentTopic, setCurrentTopic] = useState('');
+
   const [sortConfig, setSortConfig] = useState<{
     key: SortKey;
     direction: SortDirection;
@@ -117,12 +120,7 @@ export default function KeywordResearchPage() {
   };
   
   const getTopic = () => {
-    const form = document.querySelector('form');
-    if (form) {
-        const formData = new FormData(form);
-        return formData.get('topic') as string || 'keyword-research';
-    }
-    return 'keyword-research';
+    return currentTopic || 'keyword-research';
   }
 
   const exportToCSV = () => {
@@ -161,10 +159,16 @@ export default function KeywordResearchPage() {
     doc.save(`${getTopic()}-keywords.pdf`);
   };
 
+  const handleFormAction = (formData: FormData) => {
+    const topic = formData.get('topic') as string;
+    setCurrentTopic(topic);
+    formAction(formData);
+  }
+
 
   return (
     <Card>
-      <form action={formAction}>
+      <form action={handleFormAction}>
         <CardHeader>
           <CardTitle>Keyword Research</CardTitle>
           <CardDescription>
@@ -198,9 +202,9 @@ export default function KeywordResearchPage() {
             <Card className="mt-6">
               <CardHeader className="flex flex-row items-start justify-between">
                 <div>
-                  <CardTitle>Keyword Results</CardTitle>
+                  <CardTitle>Keyword Results for "{getTopic()}"</CardTitle>
                   <CardDescription>
-                    Found {sortedKeywords.length} keywords for your topic.
+                    Found {sortedKeywords.length} keywords.
                   </CardDescription>
                 </div>
                 <DropdownMenu>
@@ -231,6 +235,7 @@ export default function KeywordResearchPage() {
                         <Button
                           variant="ghost"
                           onClick={() => requestSort('keyword')}
+                          className="px-0"
                         >
                           Keyword {getSortIcon('keyword')}
                         </Button>
@@ -239,12 +244,13 @@ export default function KeywordResearchPage() {
                         <Button
                           variant="ghost"
                           onClick={() => requestSort('volume')}
+                          className="px-0"
                         >
                           Search Volume {getSortIcon('volume')}
                         </Button>
                       </TableHead>
                       <TableHead>
-                        <Button variant="ghost" onClick={() => requestSort('cpc')}>
+                        <Button variant="ghost" onClick={() => requestSort('cpc')} className="px-0">
                           Est. CPC (USD) {getSortIcon('cpc')}
                         </Button>
                       </TableHead>
@@ -252,6 +258,7 @@ export default function KeywordResearchPage() {
                         <Button
                           variant="ghost"
                           onClick={() => requestSort('competition')}
+                          className="px-0"
                         >
                           Competition {getSortIcon('competition')}
                         </Button>
