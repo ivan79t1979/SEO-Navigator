@@ -7,27 +7,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { PlaceHolderImages } from "@/lib/placeholder-images"
 import { CreditCard, LogOut, Settings, User } from "lucide-react"
 
 export function UserMenu() {
-  const userAvatar = PlaceHolderImages.find((img) => img.id === "user-avatar")
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="relative h-9 w-9 rounded-full">
-          <Avatar className="h-9 w-9">
-            {userAvatar && (
-              <AvatarImage
-                src={userAvatar.imageUrl}
-                alt={userAvatar.description}
-                data-ai-hint={userAvatar.imageHint}
-              />
-            )}
-            <AvatarFallback>SN</AvatarFallback>
-          </Avatar>
+        <Button variant="ghost" size="icon" className="relative h-9 w-9 rounded-full">
+          <User className="h-5 w-5" />
+          <span className="sr-only">Open user menu</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56" align="end" forceMount>
