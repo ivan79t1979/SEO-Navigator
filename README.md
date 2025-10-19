@@ -1,4 +1,3 @@
-# Firebase Studio
-SEO navigator
+#SEO navigator
 
 SEO tools to help your website rank higher.

@@ -1,5 +1,7 @@
 import type {NextConfig} from 'next';
 
+const isProduction = process.env.NODE_ENV === 'production';
+
 const nextConfig: NextConfig = {
   /* config options here */
   typescript: {
@@ -30,11 +32,13 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  experimental: {
-    // This allows all cross-origin requests in development.
-    // In a production environment, you should be more specific.
-    allowedDevOrigins: ["**"],
-  },
+  ...(isProduction ? {} : {
+    experimental: {
+      // This allows all cross-origin requests in development.
+      // In a production environment, you should be more specific.
+      allowedDevOrigins: ["**"],
+    },
+  }),
 };
 
 module.exports = nextConfig;
