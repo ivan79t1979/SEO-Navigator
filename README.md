@@ -1,5 +1,4 @@
 # Firebase Studio
+SEO navigator
 
-This is a NextJS starter in Firebase Studio.
-
-To get started, take a look at src/app/page.tsx.
+SEO tools to help your website rank higher.
