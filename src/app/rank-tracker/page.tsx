@@ -1,4 +1,12 @@
-"use client";
+'use client';
+
+import { useActionState, useEffect, useMemo, useState } from 'react';
+import { useFormStatus } from 'react-dom';
+import {
+  getRankTracking,
+  RankTrackingFormState,
+  RankTrackingResultWithChange,
+} from './actions';
 
 import {
   Card,
@@ -6,6 +14,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter,
 } from '@/components/ui/card';
 import {
   Table,
@@ -15,85 +24,284 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from '@/components/ui/chart';
-import { CartesianGrid, Line, XAxis, YAxis, LineChart as RechartsLineChart } from 'recharts';
-import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
-import { rankingProgress, rankTrackingData } from '@/lib/mock-data';
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Minus,
+  Search,
+} from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+
+function SubmitButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" disabled={pending}>
+      {pending ? 'Tracking...' : 'Track Keywords'}
+    </Button>
+  );
+}
+
+function ResultsSkeleton() {
+  return (
+    <div className="space-y-2 mt-6">
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-10 w-full" />
+    </div>
+  );
+}
+
+type SortKey = keyof RankTrackingResultWithChange;
+type SortDirection = 'asc' | 'desc';
+
+const LOCAL_STORAGE_KEY = 'rankTrackerKeywords';
 
 export default function RankTrackerPage() {
+  const initialState: RankTrackingFormState = { message: '' };
+  const [state, formAction] = useActionState(getRankTracking, initialState);
+  const { pending } = useFormStatus();
+
+  const [domain, setDomain] = useState('');
+  const [keywords, setKeywords] = useState('');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (saved) {
+        const { domain, keywords } = JSON.parse(saved);
+        setDomain(domain || '');
+        setKeywords(keywords || '');
+      }
+    } catch (error) {
+      console.error("Failed to load from local storage", error);
+    }
+  }, []);
+
+  const handleFormAction = (formData: FormData) => {
+    const domainValue = formData.get('domain') as string;
+    const keywordsValue = formData.get('keywords') as string;
+    
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ domain: domainValue, keywords: keywordsValue }));
+    } catch (error) {
+      console.error("Failed to save to local storage", error);
+    }
+    
+    formAction(formData);
+  };
+
+
+  const [sortConfig, setSortConfig] = useState<{
+    key: SortKey;
+    direction: SortDirection;
+  }>({ key: 'position', direction: 'asc' });
+
+  const sortedResults = useMemo(() => {
+    if (!state.data?.results) {
+      return [];
+    }
+    const sorted = [...state.data.results];
+    sorted.sort((a, b) => {
+      const aValue = a[sortConfig.key];
+      const bValue = b[sortConfig.key];
+
+      // Handle nulls in position (unranked items go to the bottom)
+      if (sortConfig.key === 'position') {
+        if (aValue === null) return 1;
+        if (bValue === null) return -1;
+      }
+
+      if (aValue === null || bValue === null) {
+          return 0;
+      }
+
+      if (typeof aValue === 'string' && typeof bValue === 'string') {
+        return sortConfig.direction === 'asc' ? aValue.localeCompare(bValue) : bValue.localeCompare(aValue);
+      }
+      
+      if (typeof aValue === 'number' && typeof bValue === 'number') {
+        return sortConfig.direction === 'asc' ? aValue - bValue : bValue - aValue;
+      }
+
+      return 0;
+    });
+    return sorted;
+  }, [state.data?.results, sortConfig]);
+
+  const requestSort = (key: SortKey) => {
+    let direction: SortDirection = 'asc';
+    if (sortConfig.key === key && sortConfig.direction === 'asc') {
+      direction = 'desc';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIcon = (key: SortKey) => {
+    if (sortConfig.key !== key) return null;
+    return sortConfig.direction === 'asc' ? (
+      <ArrowUp className="inline-block ml-1 h-3 w-3" />
+    ) : (
+      <ArrowDown className="inline-block ml-1 h-3 w-3" />
+    );
+  };
+
+  const getChangeIcon = (change: number) => {
+    if (change > 0) return <ArrowUp className="h-3 w-3" />;
+    if (change < 0) return <ArrowDown className="h-3 w-3" />;
+    return <Minus className="h-3 w-3" />;
+  };
+
   return (
     <div className="space-y-8">
       <Card>
-        <CardHeader>
-          <CardTitle>Ranking Progress</CardTitle>
-          <CardDescription>
-            An overview of your average keyword ranking over the last 6 months.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChartContainer config={{}} className="h-[350px] w-full">
-            <RechartsLineChart data={rankingProgress} margin={{ top: 5, right: 30, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
-              <YAxis reversed tickLine={false} axisLine={false} tickMargin={8} domain={[1, 'dataMax']} />
-              <ChartTooltip
-                cursor={false}
-                content={<ChartTooltipContent indicator="line" />}
+        <form action={handleFormAction}>
+          <CardHeader>
+            <CardTitle>Rank Tracker</CardTitle>
+            <CardDescription>
+              Enter your domain and a list of keywords to track their current
+              position on Google.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="domain">Domain</Label>
+              <Input
+                id="domain"
+                name="domain"
+                placeholder="yourdomain.com"
+                value={domain}
+                onChange={(e) => setDomain(e.target.value)}
+                required
               />
-              <Line
-                dataKey="rank"
-                type="monotone"
-                stroke="hsl(var(--primary))"
-                strokeWidth={2}
-                dot={{ r: 4 }}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="keywords">Keywords (one per line)</Label>
+              <Textarea
+                id="keywords"
+                name="keywords"
+                placeholder="ai seo tools&#10;best react framework&#10;nextjs tutorial"
+                className="h-32"
+                value={keywords}
+                onChange={(e) => setKeywords(e.target.value)}
+                required
               />
-            </RechartsLineChart>
-          </ChartContainer>
-        </CardContent>
+            </div>
+            {state.message === 'Error' && (
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Error</AlertTitle>
+                <AlertDescription>
+                  {state.issues?.[0] || 'An error occurred.'}
+                </AlertDescription>
+              </Alert>
+            )}
+          </CardContent>
+          <CardFooter>
+            <SubmitButton />
+          </CardFooter>
+        </form>
       </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Keyword Positions</CardTitle>
-          <CardDescription>
-            Detailed tracking of your most important keywords.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Keyword</TableHead>
-                <TableHead>URL</TableHead>
-                <TableHead className="text-right">Position</TableHead>
-                <TableHead className="text-right">Change</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rankTrackingData.map((item) => (
-                <TableRow key={item.keyword}>
-                  <TableCell className="font-medium">{item.keyword}</TableCell>
-                  <TableCell className="text-muted-foreground">{item.url}</TableCell>
-                  <TableCell className="text-right font-semibold">{item.position}</TableCell>
-                  <TableCell className="text-right">
-                    <span className={`flex items-center justify-end gap-1 ${
-                        item.change > 0 ? 'text-emerald-500' : item.change < 0 ? 'text-red-500' : 'text-muted-foreground'
-                    }`}>
-                        {item.change > 0 && <ArrowUp className="h-3 w-3" />}
-                        {item.change < 0 && <ArrowDown className="h-3 w-3" />}
-                        {item.change === 0 && <Minus className="h-3 w-3" />}
-                        {Math.abs(item.change)}
-                    </span>
-                  </TableCell>
+      
+      {pending && (
+        <Card>
+            <CardHeader>
+                <CardTitle>Tracking positions...</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <ResultsSkeleton />
+            </CardContent>
+        </Card>
+      )}
+
+      {state.data && sortedResults.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Keyword Positions for {state.data.domain}</CardTitle>
+            <CardDescription>
+              Detailed tracking of your most important keywords.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('keyword')} className="px-0">
+                      Keyword {getSortIcon('keyword')}
+                    </Button>
+                  </TableHead>
+                  <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('url')} className="px-0">
+                        URL {getSortIcon('url')}
+                    </Button>
+                  </TableHead>
+                  <TableHead className="text-right">
+                     <Button variant="ghost" onClick={() => requestSort('position')} className="px-0">
+                        Position {getSortIcon('position')}
+                    </Button>
+                  </TableHead>
+                  <TableHead className="text-right">
+                     <Button variant="ghost" onClick={() => requestSort('change')} className="px-0">
+                        Change {getSortIcon('change')}
+                    </Button>
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+              </TableHeader>
+              <TableBody>
+                {sortedResults.map((item) => (
+                  <TableRow key={item.keyword}>
+                    <TableCell className="font-medium">{item.keyword}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {item.url ? (
+                        <a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                            {item.url.length > 50 ? `${item.url.slice(0, 50)}...` : item.url}
+                        </a>
+                      ) : (
+                        'N/A'
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right font-semibold">
+                      {item.position ?? 'Not in top 100'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <span
+                        className={`flex items-center justify-end gap-1 ${
+                          item.change > 0
+                            ? 'text-red-500'
+                            : item.change < 0
+                            ? 'text-emerald-500'
+                            : 'text-muted-foreground'
+                        }`}
+                      >
+                        {getChangeIcon(item.change)}
+                        {item.change !== null ? Math.abs(item.change) : 'N/A'}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+       {state.message === 'Success' && !sortedResults.length && !pending && (
+          <Alert>
+            <Search className="h-4 w-4" />
+            <AlertTitle>No Results</AlertTitle>
+            <AlertDescription>
+              The AI couldn't track rankings for the provided keywords.
+            </AlertDescription>
+          </Alert>
+        )}
     </div>
   );
 }
