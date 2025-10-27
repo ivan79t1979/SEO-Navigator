@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
@@ -7,6 +8,12 @@ import {
   RankTrackingFormState,
   RankTrackingResultWithChange,
 } from './actions';
+import { saveAs } from 'file-saver';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import * as XLSX from 'xlsx';
+import { Packer } from 'docx';
+import { createDocFromRankTracker } from '@/lib/rank-tracker-doc-export';
 
 import {
   Card,
@@ -30,9 +37,16 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  Download,
   Minus,
   Search,
 } from 'lucide-react';
@@ -178,10 +192,75 @@ export default function RankTrackerPage() {
     );
   };
 
-  const getChangeIcon = (change: number) => {
-    if (change > 0) return <ArrowUp className="h-3 w-3" />;
-    if (change < 0) return <ArrowDown className="h-3 w-3" />;
+  const getChangeIcon = (change: number | null) => {
+    if (change === null) return <Minus className="h-3 w-3" />;
+    if (change > 0) return <ArrowUp className="h-3 w-3 text-red-500" />;
+    if (change < 0) return <ArrowDown className="h-3 w-3 text-emerald-500" />;
     return <Minus className="h-3 w-3" />;
+  };
+
+  const getChangeText = (change: number | null) => {
+    if (change === null) return 'N/A';
+    if (change === 101 || change === -101) return 'New/Dropped';
+    return Math.abs(change).toString();
+  };
+  
+  const getDomain = () => {
+    return state.data?.domain || "rank-tracker";
+  }
+
+  const exportToCSV = () => {
+    const headers = ['Keyword', 'URL', 'Position', 'Change'];
+    const csvRows = [
+      headers.join(','),
+      ...sortedResults.map(row => 
+        [row.keyword, row.url || 'N/A', row.position ?? 'Not in top 100', row.change ?? 'N/A'].join(',')
+      )
+    ].join('\n');
+    
+    const blob = new Blob([csvRows], { type: 'text/csv;charset=utf-8;' });
+    saveAs(blob, `${getDomain()}-rankings.csv`);
+  };
+
+  const exportToXLSX = () => {
+    const worksheet = XLSX.utils.json_to_sheet(sortedResults.map(r => ({
+        'Keyword': r.keyword,
+        'URL': r.url || 'N/A',
+        'Position': r.position ?? 'Not in top 100',
+        'Change': r.change ?? 'N/A',
+    })));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Rankings');
+    XLSX.writeFile(workbook, `${getDomain()}-rankings.xlsx`);
+  };
+
+  const exportToPDF = () => {
+    const doc = new jsPDF();
+    const domain = getDomain();
+    doc.text(`Rank Tracking for "${domain}"`, 14, 16);
+    
+    (doc as any).autoTable({
+        head: [['Keyword', 'URL', 'Position', 'Change']],
+        body: sortedResults.map(r => [
+            r.keyword, 
+            r.url || 'N/A', 
+            r.position ?? 'Not in top 100', 
+            getChangeText(r.change)
+        ]),
+        startY: 20,
+        columnStyles: {
+          1: { cellWidth: 60 }
+        }
+    });
+    
+    doc.save(`${domain}-rankings.pdf`);
+  };
+
+  const exportToDOCX = async () => {
+    if (!state.data) return;
+    const doc = createDocFromRankTracker(state.data, sortedResults);
+    const blob = await Packer.toBlob(doc);
+    saveAs(blob, `rank-tracker-${getDomain()}.docx`);
   };
 
   return (
@@ -248,11 +327,27 @@ export default function RankTrackerPage() {
 
       {state.data && sortedResults.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle>Keyword Positions for {state.data.domain}</CardTitle>
-            <CardDescription>
-              Detailed tracking of your most important keywords.
-            </CardDescription>
+          <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>Keyword Positions for {state.data.domain}</CardTitle>
+                <CardDescription>
+                Detailed tracking of your most important keywords.
+                </CardDescription>
+            </div>
+             <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon">
+                    <Download className="h-4 w-4" />
+                    <span className="sr-only">Download options</span>
+                </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={exportToDOCX}>Download as DOCX</DropdownMenuItem>
+                <DropdownMenuItem onClick={exportToPDF}>Download as PDF</DropdownMenuItem>
+                <DropdownMenuItem onClick={exportToXLSX}>Download as XLSX</DropdownMenuItem>
+                <DropdownMenuItem onClick={exportToCSV}>Download as CSV</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
           </CardHeader>
           <CardContent>
             <Table>
@@ -299,15 +394,15 @@ export default function RankTrackerPage() {
                     <TableCell className="text-right">
                       <span
                         className={`flex items-center justify-end gap-1 ${
-                          item.change > 0
+                          item.change !== null && item.change > 0
                             ? 'text-red-500'
-                            : item.change < 0
+                            : item.change !== null && item.change < 0
                             ? 'text-emerald-500'
                             : 'text-muted-foreground'
                         }`}
                       >
                         {getChangeIcon(item.change)}
-                        {item.change !== null ? Math.abs(item.change) : 'N/A'}
+                        {getChangeText(item.change)}
                       </span>
                     </TableCell>
                   </TableRow>
@@ -330,3 +425,5 @@ export default function RankTrackerPage() {
     </div>
   );
 }
+
+    
