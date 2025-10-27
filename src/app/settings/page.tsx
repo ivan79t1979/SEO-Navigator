@@ -3,8 +3,10 @@
 
 import * as React from "react"
 import { useTheme } from "next-themes"
-import { Moon, Sun, Trash2 } from "lucide-react"
+import { Check, ChevronsUpDown, Moon, Sun, Trash2 } from "lucide-react"
 import { useSettings } from "@/context/settings-context"
+import { countries } from "@/lib/countries"
+import { cn } from "@/lib/utils"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -26,8 +28,22 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+
 import {
   Select,
   SelectContent,
@@ -42,6 +58,7 @@ export default function SettingsPage() {
   const { settings, setSetting, clearSettings } = useSettings();
   const { toast } = useToast();
   const [mounted, setMounted] = React.useState(false);
+  const [popoverOpen, setPopoverOpen] = React.useState(false)
 
   React.useEffect(() => {
     setMounted(true);
@@ -65,6 +82,10 @@ export default function SettingsPage() {
     }
   }
 
+  if (!mounted) {
+    return null;
+  }
+
   return (
     <div className="space-y-8">
       <Card>
@@ -79,23 +100,49 @@ export default function SettingsPage() {
             <Label htmlFor="targetCountry" className="font-semibold">
               Target SEO Country
             </Label>
-            <Select
-              value={settings.targetCountry}
-              onValueChange={(value) => setSetting('targetCountry', value)}
-            >
-              <SelectTrigger id="targetCountry" className="w-[240px]">
-                <SelectValue placeholder="Select a country" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="global">Global</SelectItem>
-                <SelectItem value="United States">United States</SelectItem>
-                <SelectItem value="United Kingdom">United Kingdom</SelectItem>
-                <SelectItem value="Canada">Canada</SelectItem>
-                <SelectItem value="Australia">Australia</SelectItem>
-                <SelectItem value="Germany">Germany</SelectItem>
-                <SelectItem value="France">France</SelectItem>
-              </SelectContent>
-            </Select>
+            <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={popoverOpen}
+                  className="w-[240px] justify-between"
+                >
+                  {settings.targetCountry
+                    ? countries.find((country) => country.value === settings.targetCountry)?.label
+                    : "Select country..."}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[240px] p-0">
+                <Command>
+                  <CommandInput placeholder="Search country..." />
+                  <CommandList>
+                    <CommandEmpty>No country found.</CommandEmpty>
+                    <CommandGroup>
+                      {countries.map((country) => (
+                        <CommandItem
+                          key={country.value}
+                          value={country.value}
+                          onSelect={(currentValue) => {
+                            setSetting('targetCountry', currentValue === settings.targetCountry ? "" : currentValue)
+                            setPopoverOpen(false)
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              settings.targetCountry === country.value ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                          {country.label}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
           <div className="flex items-center justify-between">
               <Label htmlFor="defaultExport" className="font-semibold">
