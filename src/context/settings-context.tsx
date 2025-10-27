@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react";
-import createPersistedState from 'use-local-storage-state';
 
 export type ExportFormat = "csv" | "xlsx" | "pdf" | "docx";
 
@@ -16,20 +15,41 @@ export type SettingsContextType = {
   clearSettings: () => void;
 };
 
-const useSettingsState = createPersistedState<AppSettings>('app-settings', {
-    useTabs: true,
-    useAlerts: true
-});
-
 const defaultSettings: AppSettings = {
   targetCountry: "",
   defaultExportFormat: "csv",
 };
 
+const LOCAL_STORAGE_KEY = 'app-settings';
+
 export const SettingsContext = React.createContext<SettingsContextType | undefined>(undefined);
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useSettingsState(defaultSettings);
+  const [settings, setSettings] = React.useState<AppSettings>(defaultSettings);
+  const [isInitialized, setIsInitialized] = React.useState(false);
+
+  React.useEffect(() => {
+    try {
+      const storedSettings = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (storedSettings) {
+        setSettings(JSON.parse(storedSettings));
+      }
+    } catch (error) {
+      console.error("Failed to load settings from local storage", error);
+    }
+    setIsInitialized(true);
+  }, []);
+
+  React.useEffect(() => {
+    if (isInitialized) {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(settings));
+      } catch (error) {
+        console.error("Failed to save settings to local storage", error);
+      }
+    }
+  }, [settings, isInitialized]);
+
 
   const setSetting = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     setSettings((prevSettings) => ({
@@ -39,7 +59,12 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   };
 
   const clearSettings = () => {
-    setSettings(defaultSettings);
+    try {
+      localStorage.removeItem(LOCAL_STORAGE_KEY);
+      setSettings(defaultSettings);
+    } catch (error) {
+      console.error("Failed to clear settings from local storage", error);
+    }
   };
 
   const value = {

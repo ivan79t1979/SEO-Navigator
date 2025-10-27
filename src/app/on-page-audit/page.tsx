@@ -1,3 +1,4 @@
+"use client"
 import { AuditForm } from "./audit-form";
 import { useSettings } from "@/context/settings-context";
 
