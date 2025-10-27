@@ -62,11 +62,26 @@ function ResultsSkeleton() {
 type SortKey = keyof RankTrackingResultWithChange;
 type SortDirection = 'asc' | 'desc';
 
-const LOCAL_STORAGE_KEY = 'rankTrackerKeywords';
+const LOCAL_STORAGE_KEY_INPUTS = 'rankTrackerKeywords';
+const LOCAL_STORAGE_KEY_STATE = 'rankTrackerState';
 
 export default function RankTrackerPage() {
   const initialState: RankTrackingFormState = { message: '' };
-  const [state, formAction] = useActionState(getRankTracking, initialState);
+
+  const [storedState, setStoredState] = useState(initialState);
+  
+  useEffect(() => {
+    try {
+      const savedState = localStorage.getItem(LOCAL_STORAGE_KEY_STATE);
+      if (savedState) {
+        setStoredState(JSON.parse(savedState));
+      }
+    } catch (error) {
+      console.error("Failed to load state from local storage", error);
+    }
+  }, []);
+
+  const [state, formAction] = useActionState(getRankTracking, storedState);
   const { pending } = useFormStatus();
 
   const [domain, setDomain] = useState('');
@@ -74,7 +89,7 @@ export default function RankTrackerPage() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+      const saved = localStorage.getItem(LOCAL_STORAGE_KEY_INPUTS);
       if (saved) {
         const { domain, keywords } = JSON.parse(saved);
         setDomain(domain || '');
@@ -84,13 +99,23 @@ export default function RankTrackerPage() {
       console.error("Failed to load from local storage", error);
     }
   }, []);
+  
+  useEffect(() => {
+    try {
+      if (state.message === "Success") {
+        localStorage.setItem(LOCAL_STORAGE_KEY_STATE, JSON.stringify(state));
+      }
+    } catch (error) {
+       console.error("Failed to save state to local storage", error);
+    }
+  }, [state]);
 
   const handleFormAction = (formData: FormData) => {
     const domainValue = formData.get('domain') as string;
     const keywordsValue = formData.get('keywords') as string;
     
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ domain: domainValue, keywords: keywordsValue }));
+      localStorage.setItem(LOCAL_STORAGE_KEY_INPUTS, JSON.stringify({ domain: domainValue, keywords: keywordsValue }));
     } catch (error) {
       console.error("Failed to save to local storage", error);
     }

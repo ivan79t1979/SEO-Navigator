@@ -29,7 +29,8 @@ import {
   ChartTooltipContent,
 } from '@/components/ui/chart';
 import { CartesianGrid, Line, XAxis, YAxis, LineChart as RechartsLineChart } from 'recharts';
-import { recentAudits, rankingProgress, summaryMetrics } from '@/lib/mock-data';
+import { recentAudits, rankingProgress } from '@/lib/mock-data';
+import { useEffect, useState } from 'react';
 
 const iconMap = {
   'Keywords Tracked': KeyRound,
@@ -38,7 +39,48 @@ const iconMap = {
   'Audit Score': FileText,
 };
 
+type SummaryMetric = {
+  title: string;
+  value: string;
+  change: string;
+  changeText: string;
+};
+
+
 export default function DashboardPage() {
+    const [summaryMetrics, setSummaryMetrics] = useState<SummaryMetric[]>([
+      { title: 'Keywords Tracked', value: '0', change: '', changeText: 'via Rank Tracker' },
+      { title: 'Avg. Position', value: 'N/A', change: '', changeText: 'via Rank Tracker' },
+      { title: 'Top Competitor', value: 'N/A', change: '', changeText: 'via Competitor Analysis' },
+      { title: 'Audit Score', value: 'N/A', change: '', changeText: 'via On-Page Audit' },
+    ]);
+
+    useEffect(() => {
+        try {
+            const rankTrackerData = localStorage.getItem('rankTrackerKeywords');
+            if (rankTrackerData) {
+                const { keywords } = JSON.parse(rankTrackerData);
+                const keywordList = keywords.split('\n').filter((k: string) => k.trim() !== '');
+                setSummaryMetrics(prev => prev.map(m => m.title === 'Keywords Tracked' ? {...m, value: keywordList.length.toString()} : m));
+            }
+
+            const rankTrackerResults = localStorage.getItem('rankTrackerState');
+             if (rankTrackerResults) {
+                const { data } = JSON.parse(rankTrackerResults);
+                if (data?.results) {
+                    const positions = data.results.map((r: any) => r.position).filter((p: any) => p !== null);
+                    if (positions.length > 0) {
+                        const avgPosition = positions.reduce((a: number, b: number) => a + b, 0) / positions.length;
+                        setSummaryMetrics(prev => prev.map(m => m.title === 'Avg. Position' ? {...m, value: avgPosition.toFixed(1)} : m));
+                    }
+                }
+            }
+
+        } catch (e) {
+            console.error("Failed to parse dashboard data from localStorage", e);
+        }
+    }, [])
+
   return (
     <div className="flex flex-col gap-8">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -55,9 +97,11 @@ export default function DashboardPage() {
               <CardContent>
                 <div className="text-2xl font-bold">{metric.value}</div>
                 <p className="text-xs text-muted-foreground flex items-center gap-1">
-                  <span className="text-emerald-500 flex items-center">
-                    <ArrowUp className="h-3 w-3" /> {metric.change}
-                  </span>
+                    {metric.change && (
+                        <span className="text-emerald-500 flex items-center">
+                            <ArrowUp className="h-3 w-3" /> {metric.change}
+                        </span>
+                    )}
                   {metric.changeText}
                 </p>
               </CardContent>
@@ -69,9 +113,9 @@ export default function DashboardPage() {
       <div className="grid gap-8 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Ranking Progress</CardTitle>
+            <CardTitle>Ranking Progress (Demo)</CardTitle>
             <CardDescription>
-              Your average keyword ranking over the last 6 months.
+              Your average keyword ranking over the last 6 months. This is demo data.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -98,9 +142,9 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Recent Audits</CardTitle>
+            <CardTitle>Recent Audits (Demo)</CardTitle>
             <CardDescription>
-              A summary of your latest on-page SEO audits.
+              A summary of your latest on-page SEO audits. This is demo data.
             </CardDescription>
           </CardHeader>
           <CardContent>
