@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useActionState, useEffect, useMemo, useState } from 'react';
@@ -47,10 +46,12 @@ import {
   ArrowDown,
   ArrowUp,
   Download,
+  FileDown,
   Minus,
   Search,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useSettings } from '@/context/settings-context';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -80,6 +81,7 @@ const LOCAL_STORAGE_KEY_INPUTS = 'rankTrackerKeywords';
 const LOCAL_STORAGE_KEY_STATE = 'rankTrackerState';
 
 export default function RankTrackerPage() {
+  const { settings } = useSettings();
   const initialState: RankTrackingFormState = { message: '' };
 
   const [storedState, setStoredState] = useState(initialState);
@@ -262,6 +264,25 @@ export default function RankTrackerPage() {
     const blob = await Packer.toBlob(doc);
     saveAs(blob, `rank-tracker-${getDomain()}.docx`);
   };
+  
+  const handleExport = () => {
+    switch (settings.defaultExportFormat) {
+      case 'pdf':
+        exportToPDF();
+        break;
+      case 'xlsx':
+        exportToXLSX();
+        break;
+      case 'csv':
+        exportToCSV();
+        break;
+      case 'docx':
+        exportToDOCX();
+        break;
+      default:
+        exportToCSV();
+    }
+  }
 
   return (
     <div className="space-y-8">
@@ -334,20 +355,26 @@ export default function RankTrackerPage() {
                 Detailed tracking of your most important keywords.
                 </CardDescription>
             </div>
-             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon">
-                    <Download className="h-4 w-4" />
-                    <span className="sr-only">Download options</span>
+            <div className='flex items-center gap-2'>
+                <Button variant="outline" onClick={handleExport}>
+                    <FileDown className="mr-2 h-4 w-4" />
+                    Export as {settings.defaultExportFormat.toUpperCase()}
                 </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={exportToDOCX}>Download as DOCX</DropdownMenuItem>
-                <DropdownMenuItem onClick={exportToPDF}>Download as PDF</DropdownMenuItem>
-                <DropdownMenuItem onClick={exportToXLSX}>Download as XLSX</DropdownMenuItem>
-                <DropdownMenuItem onClick={exportToCSV}>Download as CSV</DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon">
+                        <Download className="h-4 w-4" />
+                        <span className="sr-only">Download options</span>
+                    </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={exportToDOCX}>Download as DOCX</DropdownMenuItem>
+                    <DropdownMenuItem onClick={exportToPDF}>Download as PDF</DropdownMenuItem>
+                    <DropdownMenuItem onClick={exportToXLSX}>Download as XLSX</DropdownMenuItem>
+                    <DropdownMenuItem onClick={exportToCSV}>Download as CSV</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
           </CardHeader>
           <CardContent>
             <Table>

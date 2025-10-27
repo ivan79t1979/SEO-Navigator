@@ -2,7 +2,8 @@
 
 import * as React from "react"
 import { useTheme } from "next-themes"
-import { Moon, Sun } from "lucide-react"
+import { Moon, Sun, Trash2 } from "lucide-react"
+import { useSettings } from "@/context/settings-context"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -11,21 +12,106 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter
 } from "@/components/ui/card"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { useToast } from "@/hooks/use-toast"
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme()
+  const { settings, setSetting, clearSettings } = useSettings();
+  const { toast } = useToast();
+
+  const handleClearData = () => {
+    try {
+      localStorage.removeItem('rankTrackerKeywords');
+      localStorage.removeItem('rankTrackerState');
+      clearSettings();
+      toast({
+        title: "Success",
+        description: "All locally stored application data has been cleared.",
+      })
+    } catch (error) {
+       toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not clear local data.",
+      })
+    }
+  }
 
   return (
     <div className="space-y-8">
+      <Card>
+        <CardHeader>
+          <CardTitle>General</CardTitle>
+          <CardDescription>
+            Manage general application settings.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="targetCountry" className="font-semibold">
+              Target SEO Country
+            </Label>
+            <Select
+              value={settings.targetCountry}
+              onValueChange={(value) => setSetting('targetCountry', value)}
+            >
+              <SelectTrigger id="targetCountry" className="w-[240px]">
+                <SelectValue placeholder="Select a country" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">Global</SelectItem>
+                <SelectItem value="United States">United States</SelectItem>
+                <SelectItem value="United Kingdom">United Kingdom</SelectItem>
+                <SelectItem value="Canada">Canada</SelectItem>
+                <SelectItem value="Australia">Australia</SelectItem>
+                <SelectItem value="Germany">Germany</SelectItem>
+                <SelectItem value="France">France</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center justify-between">
+              <Label htmlFor="defaultExport" className="font-semibold">
+                Default Export Format
+              </Label>
+              <Select
+                value={settings.defaultExportFormat}
+                onValueChange={(value) => setSetting('defaultExportFormat', value as "csv" | "xlsx" | "pdf" | "docx")}
+              >
+                <SelectTrigger id="defaultExport" className="w-[240px]">
+                  <SelectValue placeholder="Select a format" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="csv">CSV</SelectItem>
+                  <SelectItem value="xlsx">XLSX (Excel)</SelectItem>
+                  <SelectItem value="pdf">PDF</SelectItem>
+                  <SelectItem value="docx">DOCX (Word)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Appearance</CardTitle>
@@ -40,7 +126,7 @@ export default function SettingsPage() {
                 Theme
               </Label>
               <RadioGroup
-                defaultValue={theme}
+                value={theme}
                 onValueChange={setTheme}
                 className="flex items-center gap-4"
                 id="theme"
@@ -61,6 +147,44 @@ export default function SettingsPage() {
             </div>
           </div>
         </CardContent>
+      </Card>
+
+       <Card>
+        <CardHeader>
+          <CardTitle>Data Management</CardTitle>
+          <CardDescription>
+            Manage data stored in your browser by the application.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+           <p className="text-sm text-muted-foreground">
+              This will clear all data this app has stored in your browser, including saved inputs from the Rank Tracker and any saved settings. This action cannot be undone.
+            </p>
+        </CardContent>
+        <CardFooter className="border-t pt-6">
+           <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive">
+                <Trash2 className="mr-2 h-4 w-4" />
+                Clear Cached Data
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will permanently delete all application data stored in your browser. This includes all saved inputs, historical data, and user settings. This action cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleClearData}>
+                  Yes, clear data
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </CardFooter>
       </Card>
     </div>
   )

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useActionState, useMemo, useState } from 'react';
@@ -31,6 +30,7 @@ import {
   ArrowDown,
   CheckCircle,
   Download,
+  FileDown,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -45,6 +45,7 @@ import * as XLSX from 'xlsx';
 import { Packer } from 'docx';
 import { createDocFromCompetitorAnalysis } from '@/lib/competitor-doc-export';
 import type { CompetitorMetric } from '@/ai/flows/generate-competitor-analysis';
+import { useSettings } from '@/context/settings-context';
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -71,6 +72,7 @@ type SortKey = keyof Omit<CompetitorMetric, 'strategy'>;
 type SortDirection = 'asc' | 'desc';
 
 export default function CompetitorAnalysisPage() {
+  const { settings } = useSettings();
   const initialState: CompetitorAnalysisFormState = { message: '' };
   const [state, formAction] = useActionState(
     getCompetitorAnalysis,
@@ -186,10 +188,30 @@ export default function CompetitorAnalysisPage() {
     saveAs(blob, `competitor-analysis-${getDomain()}.docx`);
   };
 
+  const handleExport = () => {
+    switch (settings.defaultExportFormat) {
+      case 'pdf':
+        exportToPDF();
+        break;
+      case 'xlsx':
+        exportToXLSX();
+        break;
+      case 'csv':
+        exportToCSV();
+        break;
+      case 'docx':
+        exportToDOCX();
+        break;
+      default:
+        exportToCSV();
+    }
+  }
+
 
   return (
     <Card>
       <form action={formAction}>
+        <input type="hidden" name="country" value={settings.targetCountry} />
         <CardHeader>
           <CardTitle>Competitor Analysis</CardTitle>
           <CardDescription>
@@ -227,20 +249,26 @@ export default function CompetitorAnalysisPage() {
                             Found {sortedCompetitors.length} competitors.
                         </CardDescription>
                     </div>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="icon">
-                          <Download className="h-4 w-4" />
-                          <span className="sr-only">Download options</span>
+                    <div className="flex gap-2">
+                        <Button variant="outline" onClick={handleExport}>
+                            <FileDown className="mr-2 h-4 w-4" />
+                            Export as {settings.defaultExportFormat.toUpperCase()}
                         </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={exportToDOCX}>Download as DOCX</DropdownMenuItem>
-                        <DropdownMenuItem onClick={exportToPDF}>Download as PDF</DropdownMenuItem>
-                        <DropdownMenuItem onClick={exportToXLSX}>Download Table as XLSX</DropdownMenuItem>
-                        <DropdownMenuItem onClick={exportToCSV}>Download Table as CSV</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                        <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="icon">
+                            <Download className="h-4 w-4" />
+                            <span className="sr-only">Download options</span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={exportToDOCX}>Download as DOCX</DropdownMenuItem>
+                            <DropdownMenuItem onClick={exportToPDF}>Download as PDF</DropdownMenuItem>
+                            <DropdownMenuItem onClick={exportToXLSX}>Download Table as XLSX</DropdownMenuItem>
+                            <DropdownMenuItem onClick={exportToCSV}>Download Table as CSV</DropdownMenuItem>
+                        </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </CardHeader>
 
                 {sortedCompetitors.length > 0 && (

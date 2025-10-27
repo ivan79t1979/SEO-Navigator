@@ -21,6 +21,7 @@ export type KeywordIdea = z.infer<typeof KeywordIdeaSchema>;
 
 const GenerateKeywordIdeasInputSchema = z.object({
   topic: z.string().describe('The topic or seed keyword to generate ideas from.'),
+  country: z.string().optional().describe('The target country for the keyword research.'),
 });
 export type GenerateKeywordIdeasInput = z.infer<typeof GenerateKeywordIdeasInputSchema>;
 
@@ -38,7 +39,7 @@ export async function generateKeywordIdeas(
     input: { schema: GenerateKeywordIdeasInputSchema },
     output: { schema: GenerateKeywordIdeasOutputSchema },
     prompt: `You are an SEO expert specializing in keyword research.
-Based on the topic "{{topic}}", generate a list of 15-20 related keyword ideas.
+Based on the topic "{{topic}}"{{#if country}} for the country {{country}}{{/if}}, generate a list of 15-20 related keyword ideas.
 
 For each keyword, provide the following metrics:
 - Estimated monthly search volume

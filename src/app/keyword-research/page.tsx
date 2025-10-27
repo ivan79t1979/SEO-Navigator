@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useActionState, useMemo, useState, useEffect } from 'react';
@@ -29,6 +28,7 @@ import {
   ArrowUp,
   ArrowDown,
   Download,
+  FileDown,
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -42,6 +42,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import type { KeywordIdea } from '@/ai/flows/generate-keyword-ideas';
+import { useSettings } from '@/context/settings-context';
 
 
 function SubmitButton() {
@@ -69,6 +70,7 @@ type SortKey = 'keyword' | 'volume' | 'cpc' | 'competition';
 type SortDirection = 'asc' | 'desc';
 
 export default function KeywordResearchPage() {
+  const { settings } = useSettings();
   const initialState: KeywordResearchFormState = { message: '' };
   const [state, formAction] = useActionState(getKeywordIdeas, initialState);
   const { pending } = useFormStatus();
@@ -165,10 +167,27 @@ export default function KeywordResearchPage() {
     formAction(formData);
   }
 
+  const handleExport = () => {
+    switch (settings.defaultExportFormat) {
+      case 'pdf':
+        exportToPDF();
+        break;
+      case 'xlsx':
+        exportToXLSX();
+        break;
+      case 'csv':
+        exportToCSV();
+        break;
+      default:
+        exportToCSV();
+    }
+  }
+
 
   return (
     <Card>
       <form action={handleFormAction}>
+        <input type="hidden" name="country" value={settings.targetCountry} />
         <CardHeader>
           <CardTitle>Keyword Research</CardTitle>
           <CardDescription>
@@ -207,25 +226,31 @@ export default function KeywordResearchPage() {
                     Found {sortedKeywords.length} keywords.
                   </CardDescription>
                 </div>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="icon">
-                      <Download className="h-4 w-4" />
-                      <span className="sr-only">Download options</span>
+                <div className="flex gap-2">
+                    <Button variant="outline" onClick={handleExport} type="button">
+                        <FileDown className="mr-2 h-4 w-4" />
+                        Export as {settings.defaultExportFormat.toUpperCase()}
                     </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={exportToCSV}>
-                      Download as CSV
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={exportToXLSX}>
-                      Download as XLSX
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={exportToPDF}>
-                      Download as PDF
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                    <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon">
+                        <Download className="h-4 w-4" />
+                        <span className="sr-only">Download options</span>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={exportToCSV}>
+                        Download as CSV
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={exportToXLSX}>
+                        Download as XLSX
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={exportToPDF}>
+                        Download as PDF
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
               </CardHeader>
               <CardContent>
                 <Table>

@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 const keywordResearchFormSchema = z.object({
   topic: z.string().min(1, { message: 'Please enter a topic or keyword.' }),
+  country: z.string().optional(),
 });
 
 export type KeywordResearchFormState = {
@@ -19,6 +20,7 @@ export async function getKeywordIdeas(
 ): Promise<KeywordResearchFormState> {
   const validatedFields = keywordResearchFormSchema.safeParse({
     topic: formData.get('topic'),
+    country: formData.get('country'),
   });
 
   if (!validatedFields.success) {
@@ -28,10 +30,10 @@ export async function getKeywordIdeas(
     };
   }
 
-  const { topic } = validatedFields.data;
+  const { topic, country } = validatedFields.data;
 
   try {
-    const keywordIdeas = await generateKeywordIdeas({ topic });
+    const keywordIdeas = await generateKeywordIdeas({ topic, country });
     return { message: 'Success', data: keywordIdeas };
   } catch (error) {
     if (error instanceof Error) {

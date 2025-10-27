@@ -6,6 +6,7 @@ import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
 import { MainSidebar } from '@/components/layout/main-sidebar';
 import { Header } from '@/components/layout/header';
 import { ThemeProvider } from '@/components/theme-provider';
+import { SettingsProvider } from '@/context/settings-context';
 
 export const metadata: Metadata = {
   title: 'SEO Navigator',
@@ -35,14 +36,16 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <SidebarProvider>
-            <MainSidebar />
-            <SidebarInset>
-              <Header />
-              <div className="p-4 md:p-6 lg:p-8">{children}</div>
-            </SidebarInset>
-          </SidebarProvider>
-          <Toaster />
+          <SettingsProvider>
+            <SidebarProvider>
+              <MainSidebar />
+              <SidebarInset>
+                <Header />
+                <div className="p-4 md:p-6 lg:p-8">{children}</div>
+              </SidebarInset>
+            </SidebarProvider>
+            <Toaster />
+          </SettingsProvider>
         </ThemeProvider>
       </body>
     </html>

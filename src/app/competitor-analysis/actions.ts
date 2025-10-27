@@ -9,7 +9,8 @@ import { z } from 'zod';
 const competitorAnalysisFormSchema = z.object({
   domain: z
     .string()
-    .min(1, { message: 'Please enter a domain or URL.' })
+    .min(1, { message: 'Please enter a domain or URL.' }),
+  country: z.string().optional(),
 });
 
 export type CompetitorAnalysisFormState = {
@@ -37,6 +38,7 @@ export async function getCompetitorAnalysis(
 ): Promise<CompetitorAnalysisFormState> {
   const validatedFields = competitorAnalysisFormSchema.safeParse({
     domain: formData.get('domain'),
+    country: formData.get('country'),
   });
 
   if (!validatedFields.success) {
@@ -58,7 +60,7 @@ export async function getCompetitorAnalysis(
 
 
   try {
-    const competitorData = await generateCompetitorAnalysis({ domain });
+    const competitorData = await generateCompetitorAnalysis({ domain, country: validatedFields.data.country });
     return { message: 'Success', data: competitorData, domain };
   } catch (error) {
     if (error instanceof Error) {
