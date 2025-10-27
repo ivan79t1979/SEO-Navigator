@@ -87,7 +87,7 @@ export default function SettingsPage() {
                 <SelectValue placeholder="Select a country" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">Global</SelectItem>
+                <SelectItem value="global">Global</SelectItem>
                 <SelectItem value="United States">United States</SelectItem>
                 <SelectItem value="United Kingdom">United Kingdom</SelectItem>
                 <SelectItem value="Canada">Canada</SelectItem>

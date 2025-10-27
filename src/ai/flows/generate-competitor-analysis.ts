@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview An AI agent that performs competitor analysis for a given domain.
@@ -32,7 +33,7 @@ export type CompetitorMetric = z.infer<typeof CompetitorMetricSchema>;
 
 const GenerateCompetitorAnalysisInputSchema = z.object({
   domain: z.string().describe('The domain to analyze competitors for.'),
-  country: z.string().optional().describe('The target country for the analysis.'),
+  country: z.string().optional().describe('The target country for the analysis. If "global", do not specify a country in the analysis.'),
 });
 export type GenerateCompetitorAnalysisInput = z.infer<
   typeof GenerateCompetitorAnalysisInputSchema
@@ -55,7 +56,7 @@ export async function generateCompetitorAnalysis(
     name: 'generateCompetitorAnalysisPrompt',
     input: { schema: GenerateCompetitorAnalysisInputSchema },
     output: { schema: GenerateCompetitorAnalysisOutputSchema },
-    prompt: `You are an expert SEO strategist. For the given domain "{{domain}}", identify 5-7 of its top organic search competitors{{#if country}} in {{country}}{{/if}}.
+    prompt: `You are an expert SEO strategist. For the given domain "{{domain}}", identify 5-7 of its top organic search competitors{{#if country}}{{#unless (eq country "global")}} in {{country}}{{/unless}}{{/if}}.
 
 For each competitor you identify, provide the following:
 - Domain: The competitor's domain name.

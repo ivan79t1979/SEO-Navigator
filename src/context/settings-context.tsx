@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react";
@@ -16,7 +17,7 @@ export type SettingsContextType = {
 };
 
 const defaultSettings: AppSettings = {
-  targetCountry: "",
+  targetCountry: "global",
   defaultExportFormat: "csv",
 };
 
