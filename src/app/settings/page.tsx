@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -40,6 +41,11 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme()
   const { settings, setSetting, clearSettings } = useSettings();
   const { toast } = useToast();
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleClearData = () => {
     try {
@@ -125,25 +131,27 @@ export default function SettingsPage() {
               <Label htmlFor="theme" className="font-semibold">
                 Theme
               </Label>
-              <RadioGroup
-                value={theme}
-                onValueChange={setTheme}
-                className="flex items-center gap-4"
-                id="theme"
-              >
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="light" id="light" />
-                  <Label htmlFor="light">Light</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="dark" id="dark" />
-                  <Label htmlFor="dark">Dark</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="system" id="system" />
-                  <Label htmlFor="system">System</Label>
-                </div>
-              </RadioGroup>
+              {mounted && (
+                <RadioGroup
+                  value={theme}
+                  onValueChange={setTheme}
+                  className="flex items-center gap-4"
+                  id="theme"
+                >
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="light" id="light" />
+                    <Label htmlFor="light">Light</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="dark" id="dark" />
+                    <Label htmlFor="dark">Dark</Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="system" id="system" />
+                    <Label htmlFor="system">System</Label>
+                  </div>
+                </RadioGroup>
+              )}
             </div>
           </div>
         </CardContent>
